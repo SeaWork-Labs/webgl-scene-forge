@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="hud">
+  <div class="hud-title">{{TITLE}}</div>
+  <div class="hud-sub">{{SUBTITLE}}</div>
+  <div id="spec-strip"></div>
+  <div class="hud-presets" id="hud-presets"></div>
+  <div class="hud-tip">拖动旋转 · 滚轮缩放 · <b>L</b> 标注 · <b>F</b> 全拆解 · <b>R</b> 复位 · <b>C</b> 巡航 · <b>P</b> 后处理 · <span id="post-hint">后处理：开</span></div>
+</div>
+<div id="scene-actions">
+  <button id="act-labels" class="on" title="快捷键 L">标注</button>
+  <button id="act-cruise" title="快捷键 C">巡航</button>
+  <button id="act-explode" title="快捷键 F">全拆解</button>
+  <button id="act-reset" title="快捷键 R">复位</button>
+</div>
+<section id="metrics" aria-label="场景演示指标"></section>
+<nav id="scene-nav" aria-label="组件清单"></nav>
+<div id="zone-map" aria-label="分区图"></div>
+<aside id="inspector" aria-live="polite">
+  <button id="inspector-close" aria-label="关闭详情">×</button>
+  <div class="eyebrow" id="inspector-eyebrow">ENTITY INSPECTOR</div>
+  <div class="inspector-chips">
+    <span id="inspector-code"></span><span id="inspector-qty"></span><span id="inspector-step"></span>
+  </div>
+  <h2 id="inspector-name"></h2>
+  <div id="inspector-en" class="inspector-en"></div>
+  <div id="inspector-type" class="inspector-type"></div>
+  <div id="inspector-status" class="status"></div>
+  <p id="inspector-desc"></p>
+  <div id="inspector-ratings-wrap">
+    <div class="sec-label" id="ratings-label">KEY RATINGS / 核心参数</div>
+    <div id="inspector-metrics"></div>
+  </div>
+  <div id="inspector-specs-wrap">
+    <div class="sec-label" id="specs-label">TECHNICAL DATA / 技术规格</div>
+    <div id="inspector-specs"></div>
+  </div>
+  <div id="inspector-actions">
+    <button id="act-focus">聚焦部件</button>
+    <button id="act-detach">单独拆解</button>
+  </div>
+  <div id="inspector-hint">单击 3D 部件按序拆解 · 双击单件拆解</div>
+</aside>
+<div id="protocol" aria-label="拆解序列">
+  <div class="proto-head"><span>PLAY SEQUENCE</span><b id="proto-count"></b></div>
+  <div id="proto-stages"></div>
+  <div class="proto-bar">
+    <span id="proto-progress">STAGE 00/00</span>
+    <span class="proto-grow"></span>
+    <button id="motion-play">暂停动画</button>
+    <button id="motion-explode">全拆解</button>
+    <button id="motion-reset">复位</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="demo-note">演示场景 · 指标为模拟数据 · 点击部件查看档案</div>
+<div id="boot"><div class="boot-msg" id="boot-msg">正在装配场景…</div></div>
+<script>
+window.__forgeErrors=[];
+window.addEventListener('error',function(e){window.__forgeErrors.push(String(e.message||e))});
+{{SCRIPTS}}
+</script>
+</body>
+</html>

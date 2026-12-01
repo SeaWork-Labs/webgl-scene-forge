@@ -1,0 +1,9096 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光伏组件无人自动化制造车间</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0d12;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;
+  color:#e8eef6;-webkit-font-smoothing:antialiased}
+#gl{display:block;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3}
+.label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
+  font-size:12px;letter-spacing:.04em;color:#eaf2ff;
+  background:rgba(8,14,22,.62);border:1px solid rgba(150,190,240,.32);
+  border-radius:3px;padding:3px 8px;backdrop-filter:blur(6px);
+  box-shadow:0 2px 10px rgba(0,0,0,.35);transition:opacity .18s}
+.label::after{content:"";position:absolute;left:50%;bottom:-5px;width:1px;height:5px;
+  background:rgba(150,190,240,.5);transform:translateX(-50%)}
+.label.dim{opacity:.34}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:4}
+.hud-title{position:absolute;left:26px;top:22px;font-size:15px;letter-spacing:.14em;
+  font-weight:600;color:#f2f7ff;text-shadow:0 1px 12px rgba(0,0,0,.6)}
+.hud-sub{position:absolute;left:26px;top:44px;font-size:11.5px;letter-spacing:.08em;
+  color:rgba(200,220,245,.62)}
+.hud-presets{position:absolute;left:26px;bottom:22px;display:flex;gap:7px;flex-wrap:wrap;
+  max-width:min(760px,72vw);pointer-events:auto}
+.hud-presets button{font:inherit;font-size:11.5px;letter-spacing:.05em;cursor:pointer;
+  color:rgba(226,238,252,.82);background:rgba(10,17,26,.6);
+  border:1px solid rgba(150,190,240,.24);border-radius:3px;padding:5px 10px;
+  transition:all .16s;backdrop-filter:blur(6px)}
+.hud-presets button:hover{border-color:rgba(150,190,240,.55);color:#fff}
+.hud-tip{position:absolute;right:26px;bottom:22px;font-size:11px;letter-spacing:.06em;
+  color:rgba(200,215,235,.62);text-align:right}
+.hud-tip b{color:rgba(220,235,255,.92);font-weight:600}
+.hud-presets button.on{background:rgba(96,152,220,.28);border-color:rgba(150,200,255,.8);color:#fff}
+#boot{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;
+  background:#0a0d12;transition:opacity .45s;font-size:12.5px;letter-spacing:.12em;
+  color:rgba(190,214,240,.75)}
+#boot.done{opacity:0;pointer-events:none}
+body.no-ui #hud,body.no-ui #labels{display:none}
+/* 出图模式必须瞬时完成：残留的 opacity 过渡会让两次截图产生大面积差异（G6 误判） */
+body.no-ui #boot,body.no-ui .label,body.no-ui #hud{transition:none!important}
+body.no-ui #boot{display:none!important}
+body.no-ui #hud.hud-keep{display:block}
+/* 通用场景 UI：默认隐藏，仅 window.__SCENE_DATA 存在时显示 */
+#metrics,#scene-nav,#inspector,#protocol,#demo-note,#zone-map,#scene-actions,#toast,#spec-strip{display:none}
+body.has-scene #metrics{display:flex;position:fixed;right:24px;top:20px;gap:8px;z-index:5;pointer-events:none}
+.metric-card{min-width:104px;padding:10px 13px;background:rgba(8,18,28,.72);border:1px solid rgba(95,203,232,.25);
+  border-radius:4px;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.metric-card span{display:block;font-size:10px;letter-spacing:.09em;color:rgba(197,220,232,.62);margin-bottom:5px}
+.metric-card b{font-size:19px;font-weight:550;letter-spacing:.02em;color:#a9f1ff;font-variant-numeric:tabular-nums}
+/* 顶栏规格条 */
+body.has-scene #spec-strip{display:flex;position:fixed;left:26px;top:66px;z-index:5;gap:0;
+  border:1px solid rgba(134,186,216,.18);border-radius:4px;overflow:hidden;background:rgba(8,17,27,.55);
+  backdrop-filter:blur(10px)}
+#spec-strip .spec{padding:6px 12px;font-size:10.5px;letter-spacing:.06em;color:rgba(190,214,226,.66);
+  border-right:1px solid rgba(134,186,216,.14);white-space:nowrap}
+#spec-strip .spec:last-child{border-right:0}
+#spec-strip .spec b{color:#cfeaf5;font-weight:500;margin-left:6px}
+/* 右上动作组 */
+body.has-scene #scene-actions{display:flex;position:fixed;right:24px;top:96px;z-index:6;gap:6px}
+#scene-actions button{font:inherit;font-size:11px;letter-spacing:.06em;cursor:pointer;
+  color:rgba(206,226,238,.8);background:rgba(8,17,27,.66);border:1px solid rgba(134,186,216,.22);
+  border-radius:3px;padding:6px 11px;backdrop-filter:blur(10px);transition:all .16s}
+#scene-actions button:hover{color:#fff;border-color:rgba(105,220,232,.55)}
+#scene-actions button.on{background:rgba(40,180,207,.22);border-color:rgba(94,219,234,.5);color:#bdf7ff}
+/* 左栏组件清单 */
+body.has-scene #scene-nav{display:block;position:fixed;left:24px;top:112px;z-index:5;
+  width:238px;max-height:calc(100vh - 360px);overflow:auto;padding:10px 8px;
+  background:rgba(8,17,27,.62);border:1px solid rgba(134,186,216,.20);border-radius:5px;
+  backdrop-filter:blur(10px);scrollbar-width:thin}
+#scene-nav::-webkit-scrollbar{width:5px}
+#scene-nav::-webkit-scrollbar-thumb{background:rgba(120,180,210,.25);border-radius:3px}
+#scene-nav::before{content:"BILL OF MATERIALS / 组件清单";display:block;font-size:9px;
+  letter-spacing:.15em;color:rgba(158,201,220,.52);padding:2px 6px 8px}
+.nav-group{font-size:9px;letter-spacing:.13em;color:rgba(158,201,220,.5);
+  padding:9px 6px 5px;border-top:1px solid rgba(134,186,216,.12);margin-top:5px}
+.nav-group:first-of-type{border-top:0;margin-top:0;padding-top:2px}
+.nav-group em{font-style:normal;color:rgba(120,160,180,.6);margin-left:5px}
+#scene-nav button{cursor:pointer;text-align:left;font:inherit;display:block;width:100%;
+  font-size:11.5px;color:rgba(220,235,242,.78);background:transparent;border:1px solid transparent;
+  border-radius:3px;padding:6px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scene-nav button:hover{background:rgba(52,147,180,.14);color:#fff}
+#scene-nav button.on{background:rgba(40,180,207,.20);border-color:rgba(94,219,234,.42);color:#bdf7ff}
+#scene-nav button .code{font:9.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:rgba(140,180,200,.75);margin-right:6px}
+#scene-nav button .dot{display:inline-block;width:5px;height:5px;border-radius:50%;
+  margin-left:6px;background:#3d5566;vertical-align:middle}
+#scene-nav button .dot.running{background:#2ee08c}#scene-nav button .dot.warning{background:#ffb43c}
+#scene-nav button .dot.error{background:#ff4d42}
+/* 左下分区图 */
+body.has-scene #zone-map{display:block;position:fixed;left:24px;bottom:104px;z-index:5;width:238px;
+  padding:9px 12px;background:rgba(8,17,27,.62);border:1px solid rgba(134,186,216,.18);
+  border-radius:5px;backdrop-filter:blur(10px)}
+#zone-map::before{content:"ZONE MAP / 分区图";display:block;font-size:9px;letter-spacing:.15em;
+  color:rgba(158,201,220,.52);margin-bottom:7px}
+#zone-map .zone{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;
+  line-height:1.9;color:rgba(198,220,230,.74)}
+#zone-map .zone i{font-style:normal;color:rgba(140,176,196,.6)}
+/* 右栏元件档案 */
+body.has-scene #inspector{display:block;position:fixed;right:24px;top:134px;width:300px;z-index:6;padding:20px;
+  max-height:calc(100vh - 172px);overflow:auto;
+  background:rgba(7,18,28,.9);border:1px solid rgba(94,211,232,.35);border-radius:5px;backdrop-filter:blur(14px);
+  box-shadow:0 16px 50px rgba(0,0,0,.34);opacity:0;transform:translateX(18px);pointer-events:none;transition:opacity .2s,transform .2s;
+  scrollbar-width:thin}
+body.has-scene #inspector.show{opacity:1;transform:none;pointer-events:auto}
+#inspector-close{position:absolute;right:10px;top:8px;border:0;background:transparent;color:#aac3d0;font-size:22px;cursor:pointer}
+.eyebrow{font-size:9px;letter-spacing:.16em;color:#60cadd;margin-bottom:9px}
+.inspector-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.inspector-chips span{font:9.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;
+  color:rgba(160,206,222,.8);border:1px solid rgba(120,180,200,.28);border-radius:2px;padding:3px 6px}
+.inspector-chips span:empty{display:none}
+.inspector-chips #inspector-code{color:#9ee8f6;border-color:rgba(94,219,234,.45)}
+#inspector h2{font-size:18px;font-weight:550;letter-spacing:.03em;padding-right:18px;line-height:1.35}
+.inspector-en{font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;
+  color:rgba(126,164,182,.8);margin-top:4px;text-transform:uppercase}
+.inspector-en:empty{display:none}
+.inspector-type{font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#7895a5;margin:5px 0 12px}
+.status{display:inline-block;font-size:10px;padding:3px 8px;border-radius:10px;background:#263947;color:#b9c8d0}
+.status.running{background:rgba(28,184,110,.16);color:#6cebb0}.status.idle{background:rgba(45,139,211,.16);color:#85c9ff}
+.status.warning{background:rgba(230,157,39,.18);color:#ffd177}.status.error{background:rgba(229,67,57,.18);color:#ff938c}
+#inspector-desc{font-size:12px;line-height:1.78;color:#b8cbd5;margin:14px 0 4px}
+.sec-label{font-size:9px;letter-spacing:.15em;color:rgba(126,168,188,.7);margin:14px 0 5px;
+  border-top:1px solid rgba(123,176,195,.16);padding-top:9px}
+#inspector-metrics{min-height:0}
+#inspector-ratings-wrap.empty,#inspector-specs-wrap.empty{display:none}
+.metric-row{display:flex;justify-content:space-between;gap:12px;font-size:11px;line-height:2.05;color:#7898a9}
+.metric-row b{color:#d6edf3;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+#inspector-actions{display:none;gap:6px;margin-top:14px}
+#inspector-actions.show{display:flex}
+#inspector-actions button{flex:1;font:inherit;font-size:11px;cursor:pointer;color:#c2dbe5;
+  background:rgba(54,105,130,.18);border:1px solid rgba(121,179,201,.26);border-radius:3px;padding:7px 0}
+#inspector-actions button:hover{color:#fff;border-color:rgba(105,220,232,.55)}
+#inspector-hint{display:none;font-size:10px;line-height:1.6;color:rgba(140,176,196,.55);margin-top:10px}
+#inspector-hint.show{display:block}
+/* 底部拆解序列 */
+body.has-scene #protocol{display:block;position:fixed;left:272px;right:342px;bottom:22px;margin:0 auto;z-index:6;
+  width:min(660px,calc(100vw - 622px));min-width:0;padding:10px 12px 9px;
+  background:rgba(7,17,26,.72);border:1px solid rgba(134,186,216,.20);border-radius:5px;backdrop-filter:blur(10px)}
+.proto-head{display:flex;justify-content:space-between;align-items:center;
+  font-size:9px;letter-spacing:.15em;color:rgba(158,201,220,.5);margin-bottom:8px}
+.proto-head b{font-weight:500;color:rgba(150,196,214,.66);letter-spacing:.08em}
+#proto-stages{display:flex;gap:5px;flex-wrap:wrap}
+#proto-stages button{flex:1 1 0;min-width:74px;font:inherit;font-size:10.5px;line-height:1.35;cursor:pointer;
+  color:rgba(206,226,238,.74);background:rgba(20,42,58,.4);border:1px solid rgba(120,172,196,.2);
+  border-radius:3px;padding:6px 4px;transition:all .16s;text-align:center}
+#proto-stages button small{display:block;font:8.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.05em;color:rgba(130,172,192,.55);margin-top:2px}
+#proto-stages button:hover{color:#fff;border-color:rgba(105,220,232,.45)}
+#proto-stages button.done{background:rgba(34,150,120,.18);border-color:rgba(70,200,170,.4);color:#9df0d6}
+#proto-stages button.done small{color:rgba(120,210,190,.6)}
+.proto-bar{display:flex;align-items:center;gap:6px;margin-top:9px;
+  border-top:1px solid rgba(123,176,195,.14);padding-top:8px}
+#proto-progress{font:10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.09em;
+  color:rgba(160,206,222,.8)}
+.proto-grow{flex:1}
+#protocol button{font:inherit;font-size:10.5px;cursor:pointer;color:#c2dbe5;
+  background:rgba(54,105,130,.18);border:1px solid rgba(121,179,201,.22);border-radius:3px;padding:6px 11px}
+#protocol button:hover{color:#fff;border-color:rgba(105,220,232,.55)}
+/* 瞬态提示 */
+body.has-scene #toast{display:block;position:fixed;left:50%;bottom:150px;transform:translateX(-50%) translateY(6px);
+  z-index:8;padding:8px 16px;font-size:11.5px;letter-spacing:.05em;color:#d8eef6;
+  background:rgba(9,22,32,.9);border:1px solid rgba(94,211,232,.4);border-radius:3px;
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;white-space:nowrap;max-width:80vw;overflow:hidden}
+body.has-scene #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+body.has-scene #demo-note{display:block;position:fixed;left:50%;bottom:4px;transform:translateX(-50%);
+  z-index:4;font-size:9.5px;color:rgba(188,211,221,.42);letter-spacing:.05em;white-space:nowrap}
+body.has-scene .hud-tip{display:none}
+body.has-scene .hud-presets{bottom:22px;left:24px;max-width:238px;gap:5px}
+body.has-scene .hud-presets button{font-size:10.5px;padding:4px 8px}
+body.no-ui #metrics,body.no-ui #scene-nav,body.no-ui #inspector,body.no-ui #protocol,body.no-ui #demo-note,
+body.no-ui #zone-map,body.no-ui #scene-actions,body.no-ui #toast,body.no-ui #spec-strip{display:none!important}
+body.no-ui #inspector,body.no-ui #toast{transition:none!important}
+/* 中等宽度：规格条铺满一行挪到指标下方，右栏动作组与档案依次下移，避免压到指标卡 */
+@media(max-width:1320px){
+ body.has-scene #spec-strip{left:26px;right:24px;top:92px;flex-wrap:wrap}
+ body.has-scene #scene-actions{top:132px}
+ body.has-scene #scene-nav{top:138px;max-height:calc(100vh - 386px)}
+ body.has-scene #inspector{top:176px;max-height:calc(100vh - 214px)}
+}
+@media(max-width:1180px){
+ body.has-scene #zone-map{display:none}
+ body.has-scene #protocol{width:min(620px,calc(100vw - 622px))}
+}
+@media(max-width:900px){
+ body.has-scene #spec-strip{left:14px;right:14px;top:168px;flex-wrap:nowrap;overflow-x:auto}
+ body.has-scene #scene-nav{top:206px}
+ body.has-scene #scene-actions{top:70px;right:14px;gap:4px}
+ #scene-actions button{padding:5px 8px;font-size:10px}
+ body.has-scene #protocol{left:20px;right:20px;width:auto;min-width:0;bottom:14px}
+ #proto-stages button small{display:none}
+ body.has-scene #inspector{right:14px;top:auto;bottom:150px;width:min(300px,calc(100vw - 28px));max-height:44vh}
+ body.has-scene #scene-nav{left:14px;top:112px;width:190px;max-height:30vh}
+ body.has-scene .hud-presets{left:14px;bottom:14px;max-width:190px}
+ body.has-scene #demo-note{display:none}
+ body.has-scene #metrics{left:14px;right:14px;top:112px;overflow:hidden}.metric-card{min-width:0;flex:1;padding:7px}.metric-card b{font-size:14px}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="hud">
+  <div class="hud-title">光伏组件无人自动化制造车间</div>
+  <div class="hud-sub">PHOTOVOLTAIC / DIGITAL TWIN · 拖拽旋转 / 滚轮缩放 / 点击设备</div>
+  <div id="spec-strip"></div>
+  <div class="hud-presets" id="hud-presets"></div>
+  <div class="hud-tip">拖动旋转 · 滚轮缩放 · <b>L</b> 标注 · <b>F</b> 全拆解 · <b>R</b> 复位 · <b>C</b> 巡航 · <b>P</b> 后处理 · <span id="post-hint">后处理：开</span></div>
+</div>
+<div id="scene-actions">
+  <button id="act-labels" class="on" title="快捷键 L">标注</button>
+  <button id="act-cruise" title="快捷键 C">巡航</button>
+  <button id="act-explode" title="快捷键 F">全拆解</button>
+  <button id="act-reset" title="快捷键 R">复位</button>
+</div>
+<section id="metrics" aria-label="场景演示指标"></section>
+<nav id="scene-nav" aria-label="组件清单"></nav>
+<div id="zone-map" aria-label="分区图"></div>
+<aside id="inspector" aria-live="polite">
+  <button id="inspector-close" aria-label="关闭详情">×</button>
+  <div class="eyebrow" id="inspector-eyebrow">ENTITY INSPECTOR</div>
+  <div class="inspector-chips">
+    <span id="inspector-code"></span><span id="inspector-qty"></span><span id="inspector-step"></span>
+  </div>
+  <h2 id="inspector-name"></h2>
+  <div id="inspector-en" class="inspector-en"></div>
+  <div id="inspector-type" class="inspector-type"></div>
+  <div id="inspector-status" class="status"></div>
+  <p id="inspector-desc"></p>
+  <div id="inspector-ratings-wrap">
+    <div class="sec-label" id="ratings-label">KEY RATINGS / 核心参数</div>
+    <div id="inspector-metrics"></div>
+  </div>
+  <div id="inspector-specs-wrap">
+    <div class="sec-label" id="specs-label">TECHNICAL DATA / 技术规格</div>
+    <div id="inspector-specs"></div>
+  </div>
+  <div id="inspector-actions">
+    <button id="act-focus">聚焦部件</button>
+    <button id="act-detach">单独拆解</button>
+  </div>
+  <div id="inspector-hint">单击 3D 部件按序拆解 · 双击单件拆解</div>
+</aside>
+<div id="protocol" aria-label="拆解序列">
+  <div class="proto-head"><span>PLAY SEQUENCE</span><b id="proto-count"></b></div>
+  <div id="proto-stages"></div>
+  <div class="proto-bar">
+    <span id="proto-progress">STAGE 00/00</span>
+    <span class="proto-grow"></span>
+    <button id="motion-play">暂停动画</button>
+    <button id="motion-explode">全拆解</button>
+    <button id="motion-reset">复位</button>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="demo-note">演示场景 · 指标为模拟数据 · 点击部件查看档案</div>
+<div id="boot"><div class="boot-msg" id="boot-msg">正在装配场景…</div></div>
+<script>
+window.__forgeErrors=[];
+window.addEventListener('error',function(e){window.__forgeErrors.push(String(e.message||e))});
+window.__PRESETS = [
+ {
+  "sun": {
+   "dir": [
+    0.42,
+    0.78,
+    0.46
+   ],
+   "color": [
+    0.82,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.8
+  },
+  "sky": {
+   "zenith": [
+    0.035,
+    0.065,
+    0.11
+   ],
+   "horizon": [
+    0.16,
+    0.24,
+    0.31
+   ],
+   "horizonAway": [
+    0.07,
+    0.11,
+    0.16
+   ]
+  },
+  "exposure": 1.12,
+  "wet": 0.12,
+  "fogDensity": 0.0018,
+  "ambient": 1.5,
+  "id": "overview",
+  "label": "全景",
+  "dim": "camera",
+  "intent": "场景默认视角",
+  "camera": {
+   "eye": [
+    54,
+    39,
+    62
+   ],
+   "target": [
+    0,
+    1.5,
+    0
+   ],
+   "fov": 43
+  },
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "sun": {
+   "dir": [
+    0.42,
+    0.78,
+    0.46
+   ],
+   "color": [
+    0.82,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.8
+  },
+  "sky": {
+   "zenith": [
+    0.035,
+    0.065,
+    0.11
+   ],
+   "horizon": [
+    0.16,
+    0.24,
+    0.31
+   ],
+   "horizonAway": [
+    0.07,
+    0.11,
+    0.16
+   ]
+  },
+  "exposure": 1.12,
+  "wet": 0.12,
+  "fogDensity": 0.0018,
+  "ambient": 1.5,
+  "camera": {
+   "eye": [
+    -18,
+    12,
+    18
+   ],
+   "target": [
+    -28,
+    2,
+    0
+   ],
+   "fov": 42
+  },
+  "id": "stringer-view",
+  "label": "串焊近景",
+  "dim": "camera",
+  "intent": "场景视角",
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "sun": {
+   "dir": [
+    0.42,
+    0.78,
+    0.46
+   ],
+   "color": [
+    0.82,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.8
+  },
+  "sky": {
+   "zenith": [
+    0.035,
+    0.065,
+    0.11
+   ],
+   "horizon": [
+    0.16,
+    0.24,
+    0.31
+   ],
+   "horizonAway": [
+    0.07,
+    0.11,
+    0.16
+   ]
+  },
+  "exposure": 1.12,
+  "wet": 0.12,
+  "fogDensity": 0.0018,
+  "ambient": 1.5,
+  "camera": {
+   "eye": [
+    10,
+    13,
+    19
+   ],
+   "target": [
+    0,
+    2,
+    0
+   ],
+   "fov": 42
+  },
+  "id": "laminator-view",
+  "label": "层压近景",
+  "dim": "camera",
+  "intent": "场景视角",
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "sun": {
+   "dir": [
+    0.42,
+    0.78,
+    0.46
+   ],
+   "color": [
+    0.82,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.8
+  },
+  "sky": {
+   "zenith": [
+    0.035,
+    0.065,
+    0.11
+   ],
+   "horizon": [
+    0.16,
+    0.24,
+    0.31
+   ],
+   "horizonAway": [
+    0.07,
+    0.11,
+    0.16
+   ]
+  },
+  "exposure": 1.12,
+  "wet": 0.12,
+  "fogDensity": 0.0018,
+  "ambient": 1.5,
+  "camera": {
+   "eye": [
+    32,
+    28,
+    34
+   ],
+   "target": [
+    0,
+    0,
+    11
+   ],
+   "fov": 46
+  },
+  "id": "agv-view",
+  "label": "物流俯视",
+  "dim": "camera",
+  "intent": "场景视角",
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "sun": {
+   "dir": [
+    0.42,
+    0.78,
+    0.46
+   ],
+   "color": [
+    0.82,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.8
+  },
+  "sky": {
+   "zenith": [
+    0.035,
+    0.065,
+    0.11
+   ],
+   "horizon": [
+    0.16,
+    0.24,
+    0.31
+   ],
+   "horizonAway": [
+    0.07,
+    0.11,
+    0.16
+   ]
+  },
+  "exposure": 1.12,
+  "wet": 0.12,
+  "fogDensity": 0.0018,
+  "ambient": 1.5,
+  "camera": {
+   "eye": [
+    0,
+    72,
+    8
+   ],
+   "target": [
+    0,
+    0,
+    2
+   ],
+   "fov": 45
+  },
+  "id": "top-view",
+  "label": "整线俯视",
+  "dim": "camera",
+  "intent": "场景视角",
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ]
+ }
+];
+window.__SCENE_DATA = {
+ "spec": {
+  "schema": "webgl-scene-forge/v1",
+  "title": "光伏组件无人自动化制造车间",
+  "subtitle": "PHOTOVOLTAIC / DIGITAL TWIN · 拖拽旋转 / 滚轮缩放 / 点击设备",
+  "request": "生成一个光伏组件无人自动化制造车间3D产线，包含串焊、排版铺层、真空层压、EL检测、自动装框，有机械臂、AGV、可点击设备和整线拆解动画。",
+  "seed": 4207,
+  "groundSize": 180.0,
+  "environment": {
+   "sun": {
+    "dir": [
+     0.42,
+     0.78,
+     0.46
+    ],
+    "color": [
+     0.82,
+     0.92,
+     1.0
+    ],
+    "intensity": 2.8
+   },
+   "sky": {
+    "zenith": [
+     0.035,
+     0.065,
+     0.11
+    ],
+    "horizon": [
+     0.16,
+     0.24,
+     0.31
+    ],
+    "horizonAway": [
+     0.07,
+     0.11,
+     0.16
+    ]
+   },
+   "exposure": 1.12,
+   "wet": 0.12,
+   "fogDensity": 0.0018,
+   "ambient": 1.5
+  },
+  "camera": {
+   "eye": [
+    54,
+    39,
+    62
+   ],
+   "target": [
+    0,
+    1.5,
+    0
+   ],
+   "fov": 43
+  },
+  "metrics": [
+   {
+    "id": "oee",
+    "label": "综合效率 OEE",
+    "value": 86.4,
+    "unit": "%",
+    "decimals": 1,
+    "wave": 0.3,
+    "frequency": 0.25
+   },
+   {
+    "id": "output",
+    "label": "今日产量",
+    "value": 1280,
+    "unit": " 片",
+    "rate": 0.36
+   },
+   {
+    "id": "cycle",
+    "label": "当前节拍",
+    "value": 2.8,
+    "unit": " s/片",
+    "decimals": 1,
+    "wave": 0.08,
+    "frequency": 0.5
+   },
+   {
+    "id": "clean",
+    "label": "洁净等级",
+    "value": 7,
+    "unit": " 级"
+   }
+  ],
+  "specs": [
+   {
+    "label": "设计产能",
+    "value": "1,380 片/日"
+   },
+   {
+    "label": "主线节拍",
+    "value": "2.8 s/片"
+   },
+   {
+    "label": "洁净等级",
+    "value": "ISO 7"
+   },
+   {
+    "label": "在线设备",
+    "value": "18 套"
+   },
+   {
+    "label": "运行状态",
+    "value": "LIVE 演示"
+   }
+  ],
+  "bom": [
+   {
+    "group": "主工序设备",
+    "en": "MAIN PROCESS",
+    "items": [
+     {
+      "code": "SW-01",
+      "name": "电池片串焊机",
+      "en": "STRINGER",
+      "spec": "红外焊接 · 2.6 s/串",
+      "entity": "stringer",
+      "status": "running"
+     },
+     {
+      "code": "LP-02",
+      "name": "自动排版铺层机",
+      "en": "LAYUP",
+      "spec": "视觉纠偏 · 182/210",
+      "entity": "layup",
+      "status": "running"
+     },
+     {
+      "code": "LM-03",
+      "name": "双腔真空层压机",
+      "en": "LAMINATOR",
+      "spec": "150 °C · -95 kPa",
+      "entity": "laminator",
+      "status": "warning"
+     },
+     {
+      "code": "EL-04",
+      "name": "EL 自动检测仪",
+      "en": "EL TESTER",
+      "spec": "红外成像 · 在线",
+      "entity": "el-test",
+      "status": "running"
+     },
+     {
+      "code": "FR-05",
+      "name": "自动装框机",
+      "en": "FRAMER",
+      "spec": "组框 / 压合",
+      "entity": "framer",
+      "status": "running"
+     }
+    ]
+   },
+   {
+    "group": "自动化单元",
+    "en": "AUTOMATION",
+    "items": [
+     {
+      "code": "RB-01",
+      "name": "排版机械臂",
+      "en": "LAYUP ROBOT",
+      "spec": "6 轴 · 取放",
+      "entity": "layup-robot",
+      "status": "running"
+     },
+     {
+      "code": "RB-02",
+      "name": "检测搬运机械臂",
+      "en": "HANDLING ROBOT",
+      "spec": "6 轴 · 搬运翻转",
+      "entity": "el-robot",
+      "status": "running"
+     },
+     {
+      "code": "AGV-01",
+      "name": "组件转运 AGV 01",
+      "en": "AGV 01",
+      "spec": "闭环 · 载重 500 kg",
+      "entity": "agv-01",
+      "status": "running"
+     },
+     {
+      "code": "AGV-02",
+      "name": "组件转运 AGV 02",
+      "en": "AGV 02",
+      "spec": "闭环 · 错相运行",
+      "entity": "agv-02",
+      "status": "running"
+     }
+    ]
+   },
+   {
+    "group": "输送与缓存",
+    "en": "LOGISTICS",
+    "items": [
+     {
+      "code": "CV-01",
+      "name": "串焊出料输送",
+      "en": "CONVEYOR 01",
+      "spec": "皮带 · 2.0 m 宽",
+      "entity": "cv-01",
+      "status": "running"
+     },
+     {
+      "code": "CV-02",
+      "name": "排版出料输送",
+      "en": "CONVEYOR 02",
+      "spec": "皮带 · 2.0 m 宽",
+      "entity": "cv-02",
+      "status": "running"
+     },
+     {
+      "code": "CV-03",
+      "name": "层压出料输送",
+      "en": "CONVEYOR 03",
+      "spec": "皮带 · 2.0 m 宽",
+      "entity": "cv-03",
+      "status": "running"
+     },
+     {
+      "code": "CV-04",
+      "name": "检测出料输送",
+      "en": "CONVEYOR 04",
+      "spec": "皮带 · 2.0 m 宽",
+      "entity": "cv-04",
+      "status": "running"
+     },
+     {
+      "code": "CV-05",
+      "name": "成品输出输送",
+      "en": "OUTFEED",
+      "spec": "皮带 · 5 m",
+      "entity": "cv-out",
+      "status": "running"
+     },
+     {
+      "code": "RK-IN",
+      "name": "电池片上料区",
+      "en": "INFEED RACK",
+      "spec": "4 层缓存",
+      "entity": "rack-in",
+      "status": "running"
+     },
+     {
+      "code": "RK-OUT",
+      "name": "成品缓存区",
+      "en": "OUTFEED RACK",
+      "spec": "4 层缓存",
+      "entity": "rack-out",
+      "status": "idle"
+     }
+    ]
+   },
+   {
+    "group": "厂房与地面",
+    "en": "FACILITY",
+    "items": [
+     {
+      "code": "BD-01",
+      "name": "洁净车间围护",
+      "en": "CLEANROOM SHELL",
+      "spec": "ISO 7 · 82 × 5 m",
+      "entity": "back-factory",
+      "status": "offline"
+     },
+     {
+      "code": "FL-00",
+      "name": "车间地坪",
+      "en": "FLOOR SLAB",
+      "spec": "86 × 42 m · 环氧",
+      "entity": "floor",
+      "status": "offline"
+     }
+    ]
+   }
+  ],
+  "zones": [
+   {
+    "name": "上料缓存区",
+    "note": "INFEED · 电池片与辅材"
+   },
+   {
+    "name": "主工序区",
+    "note": "PROCESS · 串焊→排版→层压"
+   },
+   {
+    "name": "检测与装框区",
+    "note": "INSPECTION · EL / 装框"
+   },
+   {
+    "name": "成品缓存区",
+    "note": "OUTFEED · 待发运"
+   },
+   {
+    "name": "AGV 物流通道",
+    "note": "LOGISTICS · 闭环配送"
+   }
+  ],
+  "stages": [
+   {
+    "id": "s1",
+    "label": "物流与缓存",
+    "en": "LOGISTICS",
+    "note": "AGV 与上下料缓存位先分离",
+    "entities": [
+     "agv-01",
+     "agv-02",
+     "rack-in",
+     "rack-out"
+    ]
+   },
+   {
+    "id": "s2",
+    "label": "输送线",
+    "en": "CONVEYORS",
+    "note": "五段输送线抬离地面",
+    "entities": [
+     "cv-01",
+     "cv-02",
+     "cv-03",
+     "cv-04",
+     "cv-out"
+    ]
+   },
+   {
+    "id": "s3",
+    "label": "主工序设备",
+    "en": "PROCESS",
+    "note": "五台主工序设备按序抬升",
+    "entities": [
+     "stringer",
+     "layup",
+     "laminator",
+     "el-test",
+     "framer"
+    ]
+   },
+   {
+    "id": "s4",
+    "label": "自动化单元",
+    "en": "ROBOTS",
+    "note": "两台机械臂分解为关节段",
+    "entities": [
+     "layup-robot",
+     "el-robot"
+    ]
+   },
+   {
+    "id": "s5",
+    "label": "厂房围护",
+    "en": "FACILITY",
+    "note": "最后撤除车间围护与地坪",
+    "entities": [
+     "back-factory",
+     "floor"
+    ]
+   }
+  ],
+  "dossier": {
+   "stringer": {
+    "code": "SW-01",
+    "qty": "1",
+    "step": "STEP A1",
+    "cn": "电池片串焊机",
+    "en": "CELL STRINGER",
+    "category": "主工序设备",
+    "summary": "把整片电池片按工艺间距排布，用焊带串联成电池串。串焊质量直接决定组件的电流一致性与隐裂风险。",
+    "ratings": [
+     {
+      "k": "焊接方式",
+      "v": "红外热风"
+     },
+     {
+      "k": "串焊节拍",
+      "v": "2.6 s/串"
+     },
+     {
+      "k": "适用规格",
+      "v": "182 / 210 mm"
+     },
+     {
+      "k": "定位精度",
+      "v": "±0.15 mm"
+     }
+    ],
+    "specs": [
+     {
+      "k": "工位数",
+      "v": "2"
+     },
+     {
+      "k": "焊带供给",
+      "v": "自动换盘"
+     },
+     {
+      "k": "检测",
+      "v": "焊后视觉"
+     }
+    ]
+   },
+   "layup": {
+    "code": "LP-02",
+    "qty": "1",
+    "step": "STEP A2",
+    "cn": "自动排版铺层机",
+    "en": "LAYUP STATION",
+    "category": "主工序设备",
+    "summary": "按组件结构依次铺放玻璃、EVA、电池串、EVA 与背板，并用视觉纠偏保证串间距与边距。",
+    "ratings": [
+     {
+      "k": "排版精度",
+      "v": "±0.3 mm"
+     },
+     {
+      "k": "适用版型",
+      "v": "60 / 72 片"
+     },
+     {
+      "k": "纠偏方式",
+      "v": "双相机视觉"
+     },
+     {
+      "k": "节拍",
+      "v": "3.0 s/件"
+     }
+    ],
+    "specs": [
+     {
+      "k": "上料",
+      "v": "AGV 对接"
+     },
+     {
+      "k": "铺层",
+      "v": "五层"
+     }
+    ]
+   },
+   "laminator": {
+    "code": "LM-03",
+    "qty": "1",
+    "step": "STEP A3",
+    "cn": "双腔真空层压机",
+    "en": "VACUUM LAMINATOR",
+    "category": "主工序设备",
+    "summary": "在真空与加压条件下加热，使 EVA 交联并把多层材料固化为一体。温度与抽真空曲线是良率关键。",
+    "ratings": [
+     {
+      "k": "层压温度",
+      "v": "150 °C"
+     },
+     {
+      "k": "真空度",
+      "v": "-95 kPa"
+     },
+     {
+      "k": "腔体",
+      "v": "双腔交替"
+     },
+     {
+      "k": "循环时间",
+      "v": "约 12 min"
+     }
+    ],
+    "specs": [
+     {
+      "k": "加热方式",
+      "v": "电加热板"
+     },
+     {
+      "k": "当前状态",
+      "v": "温度接近上限"
+     }
+    ]
+   },
+   "el-test": {
+    "code": "EL-04",
+    "qty": "1",
+    "step": "STEP A4",
+    "cn": "EL 自动检测仪",
+    "en": "EL INSPECTION",
+    "category": "检测设备",
+    "summary": "对组件正向偏压使其电致发光，用红外相机成像，检出隐裂、断栅、混片与黑斑等缺陷。",
+    "ratings": [
+     {
+      "k": "成像方式",
+      "v": "红外相机关联"
+     },
+     {
+      "k": "分辨率",
+      "v": "示意 24 MP"
+     },
+     {
+      "k": "检出项",
+      "v": "隐裂 / 断栅 / 混片"
+     },
+     {
+      "k": "判定",
+      "v": "在线自动"
+     }
+    ],
+    "specs": [
+     {
+      "k": "光源",
+      "v": "直流偏压"
+     },
+     {
+      "k": "输出",
+      "v": "缺陷坐标图"
+     }
+    ]
+   },
+   "framer": {
+    "code": "FR-05",
+    "qty": "1",
+    "step": "STEP A5",
+    "cn": "自动装框机",
+    "en": "FRAME ASSEMBLY",
+    "category": "主工序设备",
+    "summary": "完成铝边框装配、角键压合与接线盒安装，形成可出厂的组件成品。",
+    "ratings": [
+     {
+      "k": "适用边框",
+      "v": "35 / 40 mm"
+     },
+     {
+      "k": "压合方式",
+      "v": "四角同步"
+     },
+     {
+      "k": "节拍",
+      "v": "3.2 s/件"
+     },
+     {
+      "k": "密封",
+      "v": "硅胶打胶"
+     }
+    ],
+    "specs": [
+     {
+      "k": "上料",
+      "v": "输送线直连"
+     },
+     {
+      "k": "下料",
+      "v": "成品缓存"
+     }
+    ]
+   },
+   "layup-robot": {
+    "code": "RB-01",
+    "qty": "1",
+    "step": "STEP B1",
+    "cn": "排版机械臂",
+    "en": "LAYUP ROBOT",
+    "category": "自动化单元",
+    "summary": "在排版工位与输送线之间取放电池串与层叠件。动画为固定时间函数驱动的示意动作，不代表真实轨迹规划。",
+    "ratings": [
+     {
+      "k": "轴数",
+      "v": "6 轴（示意）"
+     },
+     {
+      "k": "负载",
+      "v": "示意 20 kg"
+     },
+     {
+      "k": "重复定位",
+      "v": "±0.05 mm"
+     },
+     {
+      "k": "动作",
+      "v": "取放 / 排版"
+     }
+    ],
+    "specs": [
+     {
+      "k": "末端",
+      "v": "真空吸盘"
+     },
+     {
+      "k": "安全",
+      "v": "光栅联锁"
+     }
+    ]
+   },
+   "el-robot": {
+    "code": "RB-02",
+    "qty": "1",
+    "step": "STEP B2",
+    "cn": "检测搬运机械臂",
+    "en": "HANDLING ROBOT",
+    "category": "自动化单元",
+    "summary": "负责把层压件送入 EL 检测工位并完成翻转与下料，是检测节拍的瓶颈工位之一。",
+    "ratings": [
+     {
+      "k": "轴数",
+      "v": "6 轴（示意）"
+     },
+     {
+      "k": "负载",
+      "v": "示意 35 kg"
+     },
+     {
+      "k": "动作",
+      "v": "搬运 / 翻转"
+     },
+     {
+      "k": "联动",
+      "v": "EL 检测"
+     }
+    ],
+    "specs": [
+     {
+      "k": "末端",
+      "v": "夹爪 + 吸盘"
+     },
+     {
+      "k": "节拍",
+      "v": "3.0 s/件"
+     }
+    ]
+   },
+   "agv-01": {
+    "code": "AGV-01",
+    "qty": "2",
+    "step": "STEP C1",
+    "cn": "组件转运 AGV 01",
+    "en": "AGV 01",
+    "category": "物流装备",
+    "summary": "沿闭环路线在缓存区与产线之间转运物料。橙色 / 青色顶灯表示任务状态，动画为匀速示意。",
+    "ratings": [
+     {
+      "k": "导航",
+      "v": "闭环路线（示意）"
+     },
+     {
+      "k": "载重",
+      "v": "500 kg"
+     },
+     {
+      "k": "速度",
+      "v": "4.0 m/s（示意）"
+     },
+     {
+      "k": "任务",
+      "v": "组件转运"
+     }
+    ],
+    "specs": [
+     {
+      "k": "避障",
+      "v": "激光雷达"
+     },
+     {
+      "k": "充电",
+      "v": "自动回充"
+     }
+    ]
+   },
+   "agv-02": {
+    "code": "AGV-02",
+    "qty": "2",
+    "step": "STEP C2",
+    "cn": "组件转运 AGV 02",
+    "en": "AGV 02",
+    "category": "物流装备",
+    "summary": "第二台 AGV，与 01 在闭环上错相运行，用于表达多车调度而非真实交通模型。",
+    "ratings": [
+     {
+      "k": "相位",
+      "v": "50% 错相"
+     },
+     {
+      "k": "载重",
+      "v": "500 kg"
+     },
+     {
+      "k": "导航",
+      "v": "闭环路线（示意）"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "调度",
+      "v": "集中派单"
+     },
+     {
+      "k": "避障",
+      "v": "激光雷达"
+     }
+    ]
+   },
+   "cv-01": {
+    "code": "CV-01",
+    "qty": "1",
+    "step": "STEP D1",
+    "cn": "串焊出料输送",
+    "en": "CONVEYOR 01",
+    "category": "输送系统",
+    "summary": "衔接串焊机与排版工位，皮带速度与主线节拍联动。",
+    "ratings": [
+     {
+      "k": "长度",
+      "v": "5.5 m"
+     },
+     {
+      "k": "带宽",
+      "v": "2.0 m"
+     },
+     {
+      "k": "驱动",
+      "v": "伺服"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "材质",
+      "v": "防静电皮带"
+     }
+    ]
+   },
+   "cv-02": {
+    "code": "CV-02",
+    "qty": "1",
+    "step": "STEP D2",
+    "cn": "排版出料输送",
+    "en": "CONVEYOR 02",
+    "category": "输送系统",
+    "summary": "把铺层完成的组件送往层压机上料位。",
+    "ratings": [
+     {
+      "k": "长度",
+      "v": "5.5 m"
+     },
+     {
+      "k": "带宽",
+      "v": "2.0 m"
+     },
+     {
+      "k": "驱动",
+      "v": "伺服"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "材质",
+      "v": "防静电皮带"
+     }
+    ]
+   },
+   "cv-03": {
+    "code": "CV-03",
+    "qty": "1",
+    "step": "STEP D3",
+    "cn": "层压出料输送",
+    "en": "CONVEYOR 03",
+    "category": "输送系统",
+    "summary": "层压完成后的冷却段与检测上料段。",
+    "ratings": [
+     {
+      "k": "长度",
+      "v": "5.5 m"
+     },
+     {
+      "k": "带宽",
+      "v": "2.0 m"
+     },
+     {
+      "k": "驱动",
+      "v": "伺服"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "附加",
+      "v": "风冷段"
+     }
+    ]
+   },
+   "cv-04": {
+    "code": "CV-04",
+    "qty": "1",
+    "step": "STEP D4",
+    "cn": "检测出料输送",
+    "en": "CONVEYOR 04",
+    "category": "输送系统",
+    "summary": "把 EL 判定合格的组件送往装框工位。",
+    "ratings": [
+     {
+      "k": "长度",
+      "v": "5.5 m"
+     },
+     {
+      "k": "带宽",
+      "v": "2.0 m"
+     },
+     {
+      "k": "驱动",
+      "v": "伺服"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "分流",
+      "v": "不良品下线"
+     }
+    ]
+   },
+   "cv-out": {
+    "code": "CV-05",
+    "qty": "1",
+    "step": "STEP D5",
+    "cn": "成品输出输送",
+    "en": "OUTFEED CONVEYOR",
+    "category": "输送系统",
+    "summary": "成品组件的最后一段输送，末端对接成品缓存区。",
+    "ratings": [
+     {
+      "k": "长度",
+      "v": "5.0 m"
+     },
+     {
+      "k": "带宽",
+      "v": "2.0 m"
+     },
+     {
+      "k": "驱动",
+      "v": "伺服"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "末端",
+      "v": "缓存区"
+     }
+    ]
+   },
+   "rack-in": {
+    "code": "RK-IN",
+    "qty": "1",
+    "step": "STEP C3",
+    "cn": "电池片上料区",
+    "en": "INFEED RACK",
+    "category": "缓存设施",
+    "summary": "电池片与辅材的四层缓存位，由 AGV 自动补料。",
+    "ratings": [
+     {
+      "k": "缓存层数",
+      "v": "4"
+     },
+     {
+      "k": "上料方式",
+      "v": "AGV 配送"
+     },
+     {
+      "k": "容量",
+      "v": "示意 8 箱"
+     },
+     {
+      "k": "状态",
+      "v": "运行中"
+     }
+    ],
+    "specs": [
+     {
+      "k": "监测",
+      "v": "料位传感"
+     }
+    ]
+   },
+   "rack-out": {
+    "code": "RK-OUT",
+    "qty": "1",
+    "step": "STEP C4",
+    "cn": "成品缓存区",
+    "en": "OUTFEED RACK",
+    "category": "缓存设施",
+    "summary": "装框完成后的成品缓存与待发运区。",
+    "ratings": [
+     {
+      "k": "缓存层数",
+      "v": "4"
+     },
+     {
+      "k": "状态",
+      "v": "待机"
+     },
+     {
+      "k": "容量",
+      "v": "示意 8 托"
+     },
+     {
+      "k": "下游",
+      "v": "包装发运"
+     }
+    ],
+    "specs": [
+     {
+      "k": "监测",
+      "v": "料位传感"
+     }
+    ]
+   },
+   "back-factory": {
+    "code": "BD-01",
+    "qty": "1",
+    "step": "STEP E1",
+    "cn": "洁净车间围护",
+    "en": "CLEANROOM SHELL",
+    "category": "厂房设施",
+    "summary": "表达车间边界的围护结构。真实洁净厂房还需空调净化、正压梯度与人员风淋等系统，此页仅作示意。",
+    "ratings": [
+     {
+      "k": "洁净等级",
+      "v": "ISO 7"
+     },
+     {
+      "k": "长度",
+      "v": "82 m"
+     },
+     {
+      "k": "高度",
+      "v": "7 m"
+     },
+     {
+      "k": "状态",
+      "v": "围护"
+     }
+    ],
+    "specs": [
+     {
+      "k": "墙板",
+      "v": "彩钢夹芯"
+     },
+     {
+      "k": "地面",
+      "v": "环氧自流平"
+     }
+    ]
+   },
+   "floor": {
+    "code": "FL-00",
+    "qty": "1",
+    "step": "STEP E2",
+    "cn": "车间地坪",
+    "en": "FLOOR SLAB",
+    "category": "厂房设施",
+    "summary": "86 × 42 m 的环氧地坪，作为产线布置与 AGV 通行的基准面。",
+    "ratings": [
+     {
+      "k": "尺寸",
+      "v": "86 × 42 m"
+     },
+     {
+      "k": "材质",
+      "v": "环氧"
+     },
+     {
+      "k": "承载",
+      "v": "示意 3 t/m²"
+     },
+     {
+      "k": "状态",
+      "v": "基准面"
+     }
+    ],
+    "specs": [
+     {
+      "k": "划线",
+      "v": "AGV 通道"
+     }
+    ]
+   }
+  },
+  "entities": [
+   {
+    "id": "floor",
+    "type": "box",
+    "name": "车间地坪",
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     86.0,
+     0.06,
+     42.0
+    ],
+    "color": [
+     0.31,
+     0.37,
+     0.41
+    ],
+    "rotY": 0.0,
+    "status": "running"
+   },
+   {
+    "id": "back-factory",
+    "type": "building",
+    "name": "洁净车间",
+    "at": [
+     0.0,
+     0.0,
+     -18.0
+    ],
+    "size": [
+     82.0,
+     7.0,
+     5.0
+    ],
+    "color": [
+     0.26,
+     0.34,
+     0.4
+    ],
+    "description": "光伏组件洁净生产区域，背景建筑用于表达车间边界。",
+    "rotY": 0.0,
+    "status": "running"
+   },
+   {
+    "id": "rack-in",
+    "type": "rack",
+    "name": "电池片上料区",
+    "at": [
+     -35.0,
+     0.0,
+     -8.0
+    ],
+    "size": [
+     7.0,
+     4.6,
+     2.4
+    ],
+    "color": [
+     0.28,
+     0.45,
+     0.55
+    ],
+    "status": "running",
+    "description": "电池片与辅材的上料缓存位。",
+    "metrics": {
+     "缓存层数": 4,
+     "上料方式": "AGV 自动配送"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "stringer",
+    "type": "machine",
+    "name": "01 电池片串焊",
+    "at": [
+     -28.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     8.0,
+     4.2,
+     5.2
+    ],
+    "color": [
+     0.7,
+     0.79,
+     0.83
+    ],
+    "status": "running",
+    "description": "将电池片通过焊带串联成电池串，是产线的首道核心工序。",
+    "metrics": {
+     "设备": "高速串焊机",
+     "工艺": "红外焊接",
+     "演示状态": "自动运行"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "layup",
+    "type": "machine",
+    "name": "02 排版铺层",
+    "at": [
+     -14.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     8.0,
+     4.0,
+     5.4
+    ],
+    "color": [
+     0.34,
+     0.55,
+     0.66
+    ],
+    "status": "running",
+    "description": "按组件结构完成电池串排版与玻璃、胶膜、背板铺层。",
+    "metrics": {
+     "设备": "自动排版机",
+     "定位": "视觉纠偏",
+     "演示状态": "自动运行"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "layup-robot",
+    "type": "robot",
+    "name": "排版机械臂",
+    "at": [
+     -14.0,
+     0.0,
+     -5.3
+    ],
+    "color": [
+     0.95,
+     0.55,
+     0.12
+    ],
+    "status": "running",
+    "description": "模拟取放与排版动作；动画由固定时间函数驱动。",
+    "metrics": {
+     "轴数": "6 轴（示意）",
+     "动作": "取放 / 排版"
+    },
+    "size": [
+     2.0,
+     3.8,
+     2.0
+    ],
+    "rotY": 0.0
+   },
+   {
+    "id": "laminator",
+    "type": "machine",
+    "name": "03 真空层压",
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     9.0,
+     4.6,
+     6.0
+    ],
+    "color": [
+     0.72,
+     0.78,
+     0.8
+    ],
+    "status": "warning",
+    "description": "通过加热、抽真空和加压，把多层材料固化为组件层压件。",
+    "metrics": {
+     "设备": "双腔层压机",
+     "工艺": "加热 / 真空 / 加压",
+     "演示状态": "温度接近上限"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "el-test",
+    "type": "machine",
+    "name": "04 EL 检测",
+    "at": [
+     14.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     8.0,
+     4.1,
+     5.2
+    ],
+    "color": [
+     0.28,
+     0.47,
+     0.62
+    ],
+    "status": "running",
+    "description": "利用电致发光成像检查隐裂、断栅等组件缺陷。",
+    "metrics": {
+     "设备": "EL 自动检测仪",
+     "成像": "红外相机",
+     "演示状态": "在线检测"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "el-robot",
+    "type": "robot",
+    "name": "检测搬运机械臂",
+    "at": [
+     14.0,
+     0.0,
+     -5.3
+    ],
+    "color": [
+     0.95,
+     0.55,
+     0.12
+    ],
+    "status": "running",
+    "description": "在检测工位与输送线之间搬运组件。",
+    "metrics": {
+     "动作": "搬运 / 翻转",
+     "联动": "EL 检测"
+    },
+    "size": [
+     2.0,
+     3.8,
+     2.0
+    ],
+    "rotY": 0.0
+   },
+   {
+    "id": "framer",
+    "type": "machine",
+    "name": "05 自动装框",
+    "at": [
+     28.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     8.0,
+     4.2,
+     5.4
+    ],
+    "color": [
+     0.7,
+     0.79,
+     0.83
+    ],
+    "status": "running",
+    "description": "完成边框装配、压合与组件下线路由。",
+    "metrics": {
+     "设备": "自动装框机",
+     "工艺": "组框 / 压合",
+     "演示状态": "自动运行"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "rack-out",
+    "type": "rack",
+    "name": "成品缓存区",
+    "at": [
+     35.0,
+     0.0,
+     8.0
+    ],
+    "size": [
+     7.0,
+     4.6,
+     2.4
+    ],
+    "color": [
+     0.28,
+     0.45,
+     0.55
+    ],
+    "status": "idle",
+    "description": "成品组件的自动缓存与待发运区域。",
+    "rotY": 0.0
+   },
+   {
+    "id": "agv-01",
+    "type": "agv",
+    "name": "AGV 01",
+    "at": [
+     -32.0,
+     0.0,
+     10.0
+    ],
+    "size": [
+     2.8,
+     0.8,
+     1.8
+    ],
+    "color": [
+     0.1,
+     0.62,
+     0.74
+    ],
+    "route": "agv-loop",
+    "offset": 0.0,
+    "payload": true,
+    "status": "running",
+    "description": "沿闭环路线自动配送物料；可暂停查看位置。",
+    "metrics": {
+     "任务": "组件转运",
+     "导航": "闭环路线（示意）"
+    },
+    "rotY": 0.0
+   },
+   {
+    "id": "agv-02",
+    "type": "agv",
+    "name": "AGV 02",
+    "at": [
+     30.0,
+     0.0,
+     16.0
+    ],
+    "size": [
+     2.8,
+     0.8,
+     1.8
+    ],
+    "color": [
+     0.1,
+     0.62,
+     0.74
+    ],
+    "route": "agv-loop",
+    "offset": 0.5,
+    "payload": false,
+    "status": "running",
+    "description": "第二台 AGV，与 01 错相运行。",
+    "rotY": 0.0
+   },
+   {
+    "id": "cv-01",
+    "type": "conveyor",
+    "name": "串焊出料输送",
+    "at": [
+     -21.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     5.5,
+     1.0,
+     2.0
+    ],
+    "rotY": 0.0,
+    "color": [
+     0.32,
+     0.44,
+     0.54
+    ],
+    "status": "running"
+   },
+   {
+    "id": "cv-02",
+    "type": "conveyor",
+    "name": "排版出料输送",
+    "at": [
+     -7.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     5.5,
+     1.0,
+     2.0
+    ],
+    "rotY": 0.0,
+    "color": [
+     0.32,
+     0.44,
+     0.54
+    ],
+    "status": "running"
+   },
+   {
+    "id": "cv-03",
+    "type": "conveyor",
+    "name": "层压出料输送",
+    "at": [
+     7.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     5.5,
+     1.0,
+     2.0
+    ],
+    "rotY": 0.0,
+    "color": [
+     0.32,
+     0.44,
+     0.54
+    ],
+    "status": "running"
+   },
+   {
+    "id": "cv-04",
+    "type": "conveyor",
+    "name": "检测出料输送",
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "size": [
+     5.5,
+     1.0,
+     2.0
+    ],
+    "rotY": 0.0,
+    "color": [
+     0.32,
+     0.44,
+     0.54
+    ],
+    "status": "running"
+   },
+   {
+    "id": "cv-out",
+    "type": "conveyor",
+    "name": "成品输出输送",
+    "at": [
+     34.5,
+     0.0,
+     0.0
+    ],
+    "size": [
+     5.0,
+     1.0,
+     2.0
+    ],
+    "rotY": 0.0,
+    "color": [
+     0.32,
+     0.44,
+     0.54
+    ],
+    "status": "running"
+   }
+  ],
+  "routes": [
+   {
+    "id": "panel-flow",
+    "name": "组件生产流",
+    "points": [
+     [
+      -33.0,
+      1.25,
+      0.0
+     ],
+     [
+      35.0,
+      1.25,
+      0.0
+     ]
+    ],
+    "speed": 2.6,
+    "width": 0.1,
+    "color": [
+     0.08,
+     0.72,
+     0.9
+    ],
+    "loop": true,
+    "carriers": [
+     {
+      "id": "panel-01",
+      "type": "panel",
+      "offset": 0.0,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-02",
+      "type": "panel",
+      "offset": 0.14,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-03",
+      "type": "panel",
+      "offset": 0.28,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-04",
+      "type": "panel",
+      "offset": 0.42,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-05",
+      "type": "panel",
+      "offset": 0.56,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-06",
+      "type": "panel",
+      "offset": 0.7,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     },
+     {
+      "id": "panel-07",
+      "type": "panel",
+      "offset": 0.84,
+      "size": [
+       1.4,
+       0.3,
+       1.0
+      ],
+      "color": [
+       0.12,
+       0.32,
+       0.58
+      ]
+     }
+    ]
+   },
+   {
+    "id": "agv-loop",
+    "name": "AGV 闭环配送",
+    "points": [
+     [
+      -32.0,
+      0.0,
+      10.0
+     ],
+     [
+      30.0,
+      0.0,
+      10.0
+     ],
+     [
+      30.0,
+      0.0,
+      16.0
+     ],
+     [
+      -32.0,
+      0.0,
+      16.0
+     ],
+     [
+      -32.0,
+      0.0,
+      10.0
+     ]
+    ],
+    "speed": 4.0,
+    "width": 0.08,
+    "color": [
+     0.1,
+     0.48,
+     0.62
+    ],
+    "loop": true
+   }
+  ],
+  "labels": [
+   {
+    "text": "01 串焊",
+    "pos": [
+     -28,
+     5.5,
+     0
+    ]
+   },
+   {
+    "text": "02 排版",
+    "pos": [
+     -14,
+     5.3,
+     0
+    ]
+   },
+   {
+    "text": "03 层压",
+    "pos": [
+     0,
+     5.9,
+     0
+    ]
+   },
+   {
+    "text": "04 EL",
+    "pos": [
+     14,
+     5.4,
+     0
+    ]
+   },
+   {
+    "text": "05 装框",
+    "pos": [
+     28,
+     5.5,
+     0
+    ]
+   }
+  ],
+  "views": [
+   {
+    "id": "stringer-view",
+    "label": "串焊近景",
+    "camera": {
+     "eye": [
+      -18,
+      12,
+      18
+     ],
+     "target": [
+      -28,
+      2,
+      0
+     ],
+     "fov": 42
+    }
+   },
+   {
+    "id": "laminator-view",
+    "label": "层压近景",
+    "camera": {
+     "eye": [
+      10,
+      13,
+      19
+     ],
+     "target": [
+      0,
+      2,
+      0
+     ],
+     "fov": 42
+    }
+   },
+   {
+    "id": "agv-view",
+    "label": "物流俯视",
+    "camera": {
+     "eye": [
+      32,
+      28,
+      34
+     ],
+     "target": [
+      0,
+      0,
+      11
+     ],
+     "fov": 46
+    }
+   },
+   {
+    "id": "top-view",
+    "label": "整线俯视",
+    "camera": {
+     "eye": [
+      0,
+      72,
+      8
+     ],
+     "target": [
+      0,
+      0,
+      2
+     ],
+     "fov": 45
+    }
+   }
+  ],
+  "legend": [
+   "绿色：运行",
+   "蓝色：待机",
+   "橙色：告警"
+  ]
+ },
+ "objects": [
+  {
+   "pos": [
+    0.0,
+    0.03,
+    0.0
+   ],
+   "size": [
+    86.0,
+    0.06,
+    42.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.31,
+    0.37,
+    0.41
+   ],
+   "kind": 2,
+   "entity": "floor",
+   "part": "body"
+  },
+  {
+   "pos": [
+    0.0,
+    3.5,
+    -18.0
+   ],
+   "size": [
+    82.0,
+    7.0,
+    5.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.34,
+    0.4
+   ],
+   "kind": 3,
+   "entity": "back-factory",
+   "part": "body"
+  },
+  {
+   "pos": [
+    0.0,
+    7.16,
+    -18.0
+   ],
+   "size": [
+    84.46,
+    0.32,
+    5.15
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.1612,
+    0.21080000000000002,
+    0.248
+   ],
+   "kind": 2,
+   "entity": "back-factory",
+   "part": "roof"
+  },
+  {
+   "pos": [
+    0.0,
+    1.68,
+    -15.44
+   ],
+   "size": [
+    13.12,
+    3.36,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.091,
+    0.119,
+    0.13999999999999999
+   ],
+   "kind": 6,
+   "entity": "back-factory",
+   "part": "door"
+  },
+  {
+   "pos": [
+    -31.16,
+    4.76,
+    -15.445
+   ],
+   "size": [
+    9.02,
+    1.12,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.25,
+    0.36
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "window-0"
+  },
+  {
+   "pos": [
+    -15.58,
+    4.76,
+    -15.445
+   ],
+   "size": [
+    9.02,
+    1.12,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.25,
+    0.36
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "window-1"
+  },
+  {
+   "pos": [
+    0.0,
+    4.76,
+    -15.445
+   ],
+   "size": [
+    9.02,
+    1.12,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.25,
+    0.36
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "window-2"
+  },
+  {
+   "pos": [
+    15.58,
+    4.76,
+    -15.445
+   ],
+   "size": [
+    9.02,
+    1.12,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.25,
+    0.36
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "window-3"
+  },
+  {
+   "pos": [
+    31.16,
+    4.76,
+    -15.445
+   ],
+   "size": [
+    9.02,
+    1.12,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.25,
+    0.36
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "window-4"
+  },
+  {
+   "pos": [
+    0.0,
+    6.51,
+    -15.44
+   ],
+   "size": [
+    45.1,
+    0.16,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.1,
+    0.58,
+    0.75
+   ],
+   "kind": 5,
+   "entity": "back-factory",
+   "part": "sign"
+  },
+  {
+   "pos": [
+    -38.5,
+    2.3,
+    -9.2
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "upright-0-0"
+  },
+  {
+   "pos": [
+    -38.5,
+    2.3,
+    -6.8
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "upright-0-1"
+  },
+  {
+   "pos": [
+    -31.5,
+    2.3,
+    -9.2
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "upright-1-0"
+  },
+  {
+   "pos": [
+    -31.5,
+    2.3,
+    -6.8
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "upright-1-1"
+  },
+  {
+   "pos": [
+    -35.0,
+    0.35,
+    -8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "shelf-0"
+  },
+  {
+   "pos": [
+    -37.24,
+    0.75,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-0-0"
+  },
+  {
+   "pos": [
+    -35.0,
+    0.75,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-0-1"
+  },
+  {
+   "pos": [
+    -32.76,
+    0.75,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-0-2"
+  },
+  {
+   "pos": [
+    -35.0,
+    1.7,
+    -8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "shelf-1"
+  },
+  {
+   "pos": [
+    -37.24,
+    2.1,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-1-0"
+  },
+  {
+   "pos": [
+    -35.0,
+    2.1,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-1-1"
+  },
+  {
+   "pos": [
+    -32.76,
+    2.1,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-1-2"
+  },
+  {
+   "pos": [
+    -35.0,
+    3.05,
+    -8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "shelf-2"
+  },
+  {
+   "pos": [
+    -37.24,
+    3.45,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-2-0"
+  },
+  {
+   "pos": [
+    -35.0,
+    3.45,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-2-1"
+  },
+  {
+   "pos": [
+    -32.76,
+    3.45,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-2-2"
+  },
+  {
+   "pos": [
+    -35.0,
+    4.4,
+    -8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-in",
+   "part": "shelf-3"
+  },
+  {
+   "pos": [
+    -37.24,
+    4.8,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-3-0"
+  },
+  {
+   "pos": [
+    -35.0,
+    4.8,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-3-1"
+  },
+  {
+   "pos": [
+    -32.76,
+    4.8,
+    -8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-in",
+   "part": "bin-3-2"
+  },
+  {
+   "pos": [
+    -28.0,
+    2.1,
+    0.0
+   ],
+   "size": [
+    8.0,
+    4.2,
+    5.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.7,
+    0.79,
+    0.83
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "body"
+  },
+  {
+   "pos": [
+    -28.0,
+    4.3,
+    0.0
+   ],
+   "size": [
+    8.24,
+    0.2,
+    5.356
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.504,
+    0.5688,
+    0.5975999999999999
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "cap"
+  },
+  {
+   "pos": [
+    -28.0,
+    2.268,
+    2.635
+   ],
+   "size": [
+    3.68,
+    1.764,
+    0.07
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.07,
+    0.1
+   ],
+   "kind": 7,
+   "entity": "stringer",
+   "part": "screen"
+  },
+  {
+   "pos": [
+    -25.76,
+    3.36,
+    2.69
+   ],
+   "size": [
+    0.2,
+    0.2,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "stringer",
+   "part": "status"
+  },
+  {
+   "pos": [
+    -30.4,
+    3.234,
+    2.66
+   ],
+   "size": [
+    1.12,
+    0.1,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.7,
+    0.79,
+    0.83
+   ],
+   "kind": 5,
+   "entity": "stringer",
+   "part": "line-light"
+  },
+  {
+   "pos": [
+    -30.88,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.315,
+    0.35550000000000004,
+    0.3735
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "foot-0"
+  },
+  {
+   "pos": [
+    -25.12,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.315,
+    0.35550000000000004,
+    0.3735
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "foot-1"
+  },
+  {
+   "pos": [
+    -32.025,
+    1.05,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "vent-0"
+  },
+  {
+   "pos": [
+    -32.025,
+    1.47,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "vent-1"
+  },
+  {
+   "pos": [
+    -32.025,
+    1.89,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "vent-2"
+  },
+  {
+   "pos": [
+    -32.025,
+    2.31,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "stringer",
+   "part": "vent-3"
+  },
+  {
+   "pos": [
+    -14.0,
+    2.0,
+    0.0
+   ],
+   "size": [
+    8.0,
+    4.0,
+    5.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.34,
+    0.55,
+    0.66
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "body"
+  },
+  {
+   "pos": [
+    -14.0,
+    4.1,
+    0.0
+   ],
+   "size": [
+    8.24,
+    0.2,
+    5.562
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.24480000000000002,
+    0.396,
+    0.4752
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "cap"
+  },
+  {
+   "pos": [
+    -14.0,
+    2.16,
+    2.735
+   ],
+   "size": [
+    3.68,
+    1.68,
+    0.07
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.07,
+    0.1
+   ],
+   "kind": 7,
+   "entity": "layup",
+   "part": "screen"
+  },
+  {
+   "pos": [
+    -11.76,
+    3.2,
+    2.79
+   ],
+   "size": [
+    0.2,
+    0.2,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "layup",
+   "part": "status"
+  },
+  {
+   "pos": [
+    -16.4,
+    3.08,
+    2.76
+   ],
+   "size": [
+    1.12,
+    0.1,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.34,
+    0.55,
+    0.66
+   ],
+   "kind": 5,
+   "entity": "layup",
+   "part": "line-light"
+  },
+  {
+   "pos": [
+    -16.88,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.32
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.15300000000000002,
+    0.24750000000000003,
+    0.29700000000000004
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "foot-0"
+  },
+  {
+   "pos": [
+    -11.12,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.32
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.15300000000000002,
+    0.24750000000000003,
+    0.29700000000000004
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "foot-1"
+  },
+  {
+   "pos": [
+    -18.025,
+    1.0,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.10200000000000001,
+    0.165,
+    0.198
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "vent-0"
+  },
+  {
+   "pos": [
+    -18.025,
+    1.4,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.10200000000000001,
+    0.165,
+    0.198
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "vent-1"
+  },
+  {
+   "pos": [
+    -18.025,
+    1.8,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.10200000000000001,
+    0.165,
+    0.198
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "vent-2"
+  },
+  {
+   "pos": [
+    -18.025,
+    2.2,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.10200000000000001,
+    0.165,
+    0.198
+   ],
+   "kind": 3,
+   "entity": "layup",
+   "part": "vent-3"
+  },
+  {
+   "pos": [
+    -14.0,
+    0.18,
+    -5.3
+   ],
+   "size": [
+    1.45,
+    0.36,
+    1.45
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.45599999999999996,
+    0.264,
+    0.0576
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "base"
+  },
+  {
+   "pos": [
+    -14.0,
+    0.86,
+    -5.3
+   ],
+   "size": [
+    0.72,
+    1.05,
+    0.72
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "pedestal"
+  },
+  {
+   "pos": [
+    -14.0,
+    1.55,
+    -5.3
+   ],
+   "size": [
+    0.78,
+    0.66,
+    0.78
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6839999999999999,
+    0.396,
+    0.08639999999999999
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "shoulder",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     -14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 4.065470588235295
+   }
+  },
+  {
+   "pos": [
+    -14.0,
+    2.35,
+    -5.3
+   ],
+   "size": [
+    0.46,
+    1.5,
+    0.5
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "lower-arm",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     -14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 4.065470588235295
+   }
+  },
+  {
+   "pos": [
+    -13.32,
+    3.15,
+    -5.3
+   ],
+   "size": [
+    1.7,
+    0.4,
+    0.46
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "upper-arm",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     -14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 4.065470588235295
+   }
+  },
+  {
+   "pos": [
+    -12.48,
+    2.92,
+    -5.3
+   ],
+   "size": [
+    0.36,
+    0.68,
+    0.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.5225,
+    0.30250000000000005,
+    0.066
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "wrist",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     -14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 4.065470588235295
+   }
+  },
+  {
+   "pos": [
+    -12.48,
+    2.56,
+    -5.3
+   ],
+   "size": [
+    0.72,
+    0.14,
+    0.55
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.15,
+    0.18,
+    0.2
+   ],
+   "kind": 3,
+   "entity": "layup-robot",
+   "part": "gripper",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     -14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 4.065470588235295
+   }
+  },
+  {
+   "pos": [
+    -14.0,
+    1.47,
+    -4.86
+   ],
+   "size": [
+    0.16,
+    0.16,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "layup-robot",
+   "part": "status"
+  },
+  {
+   "pos": [
+    0.0,
+    2.3,
+    0.0
+   ],
+   "size": [
+    9.0,
+    4.6,
+    6.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.72,
+    0.78,
+    0.8
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "body"
+  },
+  {
+   "pos": [
+    0.0,
+    4.7,
+    0.0
+   ],
+   "size": [
+    9.27,
+    0.2,
+    6.18
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.5184,
+    0.5616,
+    0.576
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "cap"
+  },
+  {
+   "pos": [
+    0.0,
+    2.484,
+    3.035
+   ],
+   "size": [
+    4.14,
+    1.932,
+    0.07
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.07,
+    0.1
+   ],
+   "kind": 7,
+   "entity": "laminator",
+   "part": "screen"
+  },
+  {
+   "pos": [
+    2.52,
+    3.68,
+    3.09
+   ],
+   "size": [
+    0.2,
+    0.2,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    1.0,
+    0.62,
+    0.08
+   ],
+   "kind": 5,
+   "entity": "laminator",
+   "part": "status"
+  },
+  {
+   "pos": [
+    -2.7,
+    3.542,
+    3.06
+   ],
+   "size": [
+    1.26,
+    0.1,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.72,
+    0.78,
+    0.8
+   ],
+   "kind": 5,
+   "entity": "laminator",
+   "part": "line-light"
+  },
+  {
+   "pos": [
+    -3.24,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.324,
+    0.35100000000000003,
+    0.36000000000000004
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "foot-0"
+  },
+  {
+   "pos": [
+    3.24,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.324,
+    0.35100000000000003,
+    0.36000000000000004
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "foot-1"
+  },
+  {
+   "pos": [
+    -4.525,
+    1.15,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    3.3
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.216,
+    0.23399999999999999,
+    0.24
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "vent-0"
+  },
+  {
+   "pos": [
+    -4.525,
+    1.61,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    3.3
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.216,
+    0.23399999999999999,
+    0.24
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "vent-1"
+  },
+  {
+   "pos": [
+    -4.525,
+    2.07,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    3.3
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.216,
+    0.23399999999999999,
+    0.24
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "vent-2"
+  },
+  {
+   "pos": [
+    -4.525,
+    2.53,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    3.3
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.216,
+    0.23399999999999999,
+    0.24
+   ],
+   "kind": 3,
+   "entity": "laminator",
+   "part": "vent-3"
+  },
+  {
+   "pos": [
+    14.0,
+    2.05,
+    0.0
+   ],
+   "size": [
+    8.0,
+    4.1,
+    5.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.47,
+    0.62
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "body"
+  },
+  {
+   "pos": [
+    14.0,
+    4.2,
+    0.0
+   ],
+   "size": [
+    8.24,
+    0.2,
+    5.356
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.3384,
+    0.44639999999999996
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "cap"
+  },
+  {
+   "pos": [
+    14.0,
+    2.214,
+    2.635
+   ],
+   "size": [
+    3.68,
+    1.722,
+    0.07
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.07,
+    0.1
+   ],
+   "kind": 7,
+   "entity": "el-test",
+   "part": "screen"
+  },
+  {
+   "pos": [
+    16.24,
+    3.28,
+    2.69
+   ],
+   "size": [
+    0.2,
+    0.2,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "el-test",
+   "part": "status"
+  },
+  {
+   "pos": [
+    11.6,
+    3.157,
+    2.66
+   ],
+   "size": [
+    1.12,
+    0.1,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.47,
+    0.62
+   ],
+   "kind": 5,
+   "entity": "el-test",
+   "part": "line-light"
+  },
+  {
+   "pos": [
+    11.12,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12600000000000003,
+    0.2115,
+    0.279
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "foot-0"
+  },
+  {
+   "pos": [
+    16.88,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12600000000000003,
+    0.2115,
+    0.279
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "foot-1"
+  },
+  {
+   "pos": [
+    9.975,
+    1.025,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.084,
+    0.141,
+    0.186
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "vent-0"
+  },
+  {
+   "pos": [
+    9.975,
+    1.435,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.084,
+    0.141,
+    0.186
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "vent-1"
+  },
+  {
+   "pos": [
+    9.975,
+    1.845,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.084,
+    0.141,
+    0.186
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "vent-2"
+  },
+  {
+   "pos": [
+    9.975,
+    2.255,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.86
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.084,
+    0.141,
+    0.186
+   ],
+   "kind": 3,
+   "entity": "el-test",
+   "part": "vent-3"
+  },
+  {
+   "pos": [
+    14.0,
+    0.18,
+    -5.3
+   ],
+   "size": [
+    1.45,
+    0.36,
+    1.45
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.45599999999999996,
+    0.264,
+    0.0576
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "base"
+  },
+  {
+   "pos": [
+    14.0,
+    0.86,
+    -5.3
+   ],
+   "size": [
+    0.72,
+    1.05,
+    0.72
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "pedestal"
+  },
+  {
+   "pos": [
+    14.0,
+    1.55,
+    -5.3
+   ],
+   "size": [
+    0.78,
+    0.66,
+    0.78
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6839999999999999,
+    0.396,
+    0.08639999999999999
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "shoulder",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 1.8479411764705884
+   }
+  },
+  {
+   "pos": [
+    14.0,
+    2.35,
+    -5.3
+   ],
+   "size": [
+    0.46,
+    1.5,
+    0.5
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "lower-arm",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 1.8479411764705884
+   }
+  },
+  {
+   "pos": [
+    14.68,
+    3.15,
+    -5.3
+   ],
+   "size": [
+    1.7,
+    0.4,
+    0.46
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.95,
+    0.55,
+    0.12
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "upper-arm",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 1.8479411764705884
+   }
+  },
+  {
+   "pos": [
+    15.52,
+    2.92,
+    -5.3
+   ],
+   "size": [
+    0.36,
+    0.68,
+    0.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.5225,
+    0.30250000000000005,
+    0.066
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "wrist",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 1.8479411764705884
+   }
+  },
+  {
+   "pos": [
+    15.52,
+    2.56,
+    -5.3
+   ],
+   "size": [
+    0.72,
+    0.14,
+    0.55
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.15,
+    0.18,
+    0.2
+   ],
+   "kind": 3,
+   "entity": "el-robot",
+   "part": "gripper",
+   "motion": {
+    "type": "swing",
+    "pivot": [
+     14.0,
+     1.55,
+     -5.3
+    ],
+    "amplitude": 0.52,
+    "speed": 0.85,
+    "phase": 1.8479411764705884
+   }
+  },
+  {
+   "pos": [
+    14.0,
+    1.47,
+    -4.86
+   ],
+   "size": [
+    0.16,
+    0.16,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "el-robot",
+   "part": "status"
+  },
+  {
+   "pos": [
+    28.0,
+    2.1,
+    0.0
+   ],
+   "size": [
+    8.0,
+    4.2,
+    5.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.7,
+    0.79,
+    0.83
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "body"
+  },
+  {
+   "pos": [
+    28.0,
+    4.3,
+    0.0
+   ],
+   "size": [
+    8.24,
+    0.2,
+    5.562
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.504,
+    0.5688,
+    0.5975999999999999
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "cap"
+  },
+  {
+   "pos": [
+    28.0,
+    2.268,
+    2.735
+   ],
+   "size": [
+    3.68,
+    1.764,
+    0.07
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.07,
+    0.1
+   ],
+   "kind": 7,
+   "entity": "framer",
+   "part": "screen"
+  },
+  {
+   "pos": [
+    30.24,
+    3.36,
+    2.79
+   ],
+   "size": [
+    0.2,
+    0.2,
+    0.12
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "framer",
+   "part": "status"
+  },
+  {
+   "pos": [
+    25.6,
+    3.234,
+    2.76
+   ],
+   "size": [
+    1.12,
+    0.1,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.7,
+    0.79,
+    0.83
+   ],
+   "kind": 5,
+   "entity": "framer",
+   "part": "line-light"
+  },
+  {
+   "pos": [
+    25.12,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.32
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.315,
+    0.35550000000000004,
+    0.3735
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "foot-0"
+  },
+  {
+   "pos": [
+    30.88,
+    0.16,
+    0.0
+   ],
+   "size": [
+    0.3,
+    0.32,
+    4.32
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.315,
+    0.35550000000000004,
+    0.3735
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "foot-1"
+  },
+  {
+   "pos": [
+    23.975,
+    1.05,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "vent-0"
+  },
+  {
+   "pos": [
+    23.975,
+    1.47,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "vent-1"
+  },
+  {
+   "pos": [
+    23.975,
+    1.89,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "vent-2"
+  },
+  {
+   "pos": [
+    23.975,
+    2.31,
+    0.0
+   ],
+   "size": [
+    0.05,
+    0.055,
+    2.97
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.21,
+    0.237,
+    0.24899999999999997
+   ],
+   "kind": 3,
+   "entity": "framer",
+   "part": "vent-3"
+  },
+  {
+   "pos": [
+    31.5,
+    2.3,
+    6.8
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "upright-0-0"
+  },
+  {
+   "pos": [
+    31.5,
+    2.3,
+    9.2
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "upright-0-1"
+  },
+  {
+   "pos": [
+    38.5,
+    2.3,
+    6.8
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "upright-1-0"
+  },
+  {
+   "pos": [
+    38.5,
+    2.3,
+    9.2
+   ],
+   "size": [
+    0.16,
+    4.6,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.28,
+    0.45,
+    0.55
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "upright-1-1"
+  },
+  {
+   "pos": [
+    35.0,
+    0.35,
+    8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "shelf-0"
+  },
+  {
+   "pos": [
+    32.76,
+    0.75,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-0-0"
+  },
+  {
+   "pos": [
+    35.0,
+    0.75,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-0-1"
+  },
+  {
+   "pos": [
+    37.24,
+    0.75,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-0-2"
+  },
+  {
+   "pos": [
+    35.0,
+    1.7,
+    8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "shelf-1"
+  },
+  {
+   "pos": [
+    32.76,
+    2.1,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-1-0"
+  },
+  {
+   "pos": [
+    35.0,
+    2.1,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-1-1"
+  },
+  {
+   "pos": [
+    37.24,
+    2.1,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-1-2"
+  },
+  {
+   "pos": [
+    35.0,
+    3.05,
+    8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "shelf-2"
+  },
+  {
+   "pos": [
+    32.76,
+    3.45,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-2-0"
+  },
+  {
+   "pos": [
+    35.0,
+    3.45,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-2-1"
+  },
+  {
+   "pos": [
+    37.24,
+    3.45,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-2-2"
+  },
+  {
+   "pos": [
+    35.0,
+    4.4,
+    8.0
+   ],
+   "size": [
+    7.0,
+    0.12,
+    2.4
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.2016,
+    0.324,
+    0.396
+   ],
+   "kind": 3,
+   "entity": "rack-out",
+   "part": "shelf-3"
+  },
+  {
+   "pos": [
+    32.76,
+    4.8,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.6,
+    0.38,
+    0.15
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-3-0"
+  },
+  {
+   "pos": [
+    35.0,
+    4.8,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.18,
+    0.38,
+    0.54
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-3-1"
+  },
+  {
+   "pos": [
+    37.24,
+    4.8,
+    8.0
+   ],
+   "size": [
+    1.75,
+    0.68,
+    1.776
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.4,
+    0.43,
+    0.46
+   ],
+   "kind": 2,
+   "entity": "rack-out",
+   "part": "bin-3-2"
+  },
+  {
+   "pos": [
+    -32.0,
+    0.43,
+    10.0
+   ],
+   "size": [
+    2.8,
+    0.58,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.1,
+    0.62,
+    0.74
+   ],
+   "kind": 3,
+   "entity": "agv-01",
+   "part": "chassis",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -32.0,
+    0.82,
+    10.0
+   ],
+   "size": [
+    2.24,
+    0.2,
+    1.404
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.2,
+    0.3
+   ],
+   "kind": 4,
+   "entity": "agv-01",
+   "part": "payload",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -32.952,
+    0.23,
+    9.154
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-01",
+   "part": "wheel-0-0",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -32.952,
+    0.23,
+    10.846
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-01",
+   "part": "wheel-0-1",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -31.048,
+    0.23,
+    9.154
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-01",
+   "part": "wheel-1-0",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -31.048,
+    0.23,
+    10.846
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-01",
+   "part": "wheel-1-1",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -30.992,
+    0.78,
+    10.0
+   ],
+   "size": [
+    0.16,
+    0.14,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "agv-01",
+   "part": "status",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    30.0,
+    0.43,
+    16.0
+   ],
+   "size": [
+    2.8,
+    0.58,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.1,
+    0.62,
+    0.74
+   ],
+   "kind": 3,
+   "entity": "agv-02",
+   "part": "chassis",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    30.0,
+    0.82,
+    16.0
+   ],
+   "size": [
+    2.24,
+    0.2,
+    1.404
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07500000000000001,
+    0.46499999999999997,
+    0.5549999999999999
+   ],
+   "kind": 3,
+   "entity": "agv-02",
+   "part": "payload",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    29.048,
+    0.23,
+    15.154
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-02",
+   "part": "wheel-0-0",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    29.048,
+    0.23,
+    16.846
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-02",
+   "part": "wheel-0-1",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    30.952,
+    0.23,
+    15.154
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-02",
+   "part": "wheel-1-0",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    30.952,
+    0.23,
+    16.846
+   ],
+   "size": [
+    0.42,
+    0.42,
+    0.2
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.035,
+    0.04,
+    0.05
+   ],
+   "kind": 6,
+   "entity": "agv-02",
+   "part": "wheel-1-1",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    31.008,
+    0.78,
+    16.0
+   ],
+   "size": [
+    0.16,
+    0.14,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.12,
+    0.9,
+    0.48
+   ],
+   "kind": 5,
+   "entity": "agv-02",
+   "part": "status",
+   "motion": {
+    "type": "route",
+    "route": "agv-loop",
+    "offset": 0.5
+   }
+  },
+  {
+   "pos": [
+    -21.0,
+    1.0,
+    0.0
+   ],
+   "size": [
+    5.5,
+    0.18,
+    2.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07,
+    0.09,
+    0.11
+   ],
+   "kind": 6,
+   "entity": "cv-01",
+   "part": "belt"
+  },
+  {
+   "pos": [
+    -21.0,
+    1.18,
+    -1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "rail--1"
+  },
+  {
+   "pos": [
+    -21.0,
+    1.18,
+    1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "rail-1"
+  },
+  {
+   "pos": [
+    -23.4,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "leg-0--1"
+  },
+  {
+   "pos": [
+    -23.4,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "leg-0-1"
+  },
+  {
+   "pos": [
+    -18.6,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "leg-1--1"
+  },
+  {
+   "pos": [
+    -18.6,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "leg-1-1"
+  },
+  {
+   "pos": [
+    -23.291667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-0"
+  },
+  {
+   "pos": [
+    -22.375,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-1"
+  },
+  {
+   "pos": [
+    -21.458333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-2"
+  },
+  {
+   "pos": [
+    -20.541667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-3"
+  },
+  {
+   "pos": [
+    -19.625,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-4"
+  },
+  {
+   "pos": [
+    -18.708333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-01",
+   "part": "roller-5"
+  },
+  {
+   "pos": [
+    -7.0,
+    1.0,
+    0.0
+   ],
+   "size": [
+    5.5,
+    0.18,
+    2.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07,
+    0.09,
+    0.11
+   ],
+   "kind": 6,
+   "entity": "cv-02",
+   "part": "belt"
+  },
+  {
+   "pos": [
+    -7.0,
+    1.18,
+    -1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "rail--1"
+  },
+  {
+   "pos": [
+    -7.0,
+    1.18,
+    1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "rail-1"
+  },
+  {
+   "pos": [
+    -9.4,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "leg-0--1"
+  },
+  {
+   "pos": [
+    -9.4,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "leg-0-1"
+  },
+  {
+   "pos": [
+    -4.6,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "leg-1--1"
+  },
+  {
+   "pos": [
+    -4.6,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "leg-1-1"
+  },
+  {
+   "pos": [
+    -9.291667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-0"
+  },
+  {
+   "pos": [
+    -8.375,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-1"
+  },
+  {
+   "pos": [
+    -7.458333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-2"
+  },
+  {
+   "pos": [
+    -6.541667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-3"
+  },
+  {
+   "pos": [
+    -5.625,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-4"
+  },
+  {
+   "pos": [
+    -4.708333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-02",
+   "part": "roller-5"
+  },
+  {
+   "pos": [
+    7.0,
+    1.0,
+    0.0
+   ],
+   "size": [
+    5.5,
+    0.18,
+    2.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07,
+    0.09,
+    0.11
+   ],
+   "kind": 6,
+   "entity": "cv-03",
+   "part": "belt"
+  },
+  {
+   "pos": [
+    7.0,
+    1.18,
+    -1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "rail--1"
+  },
+  {
+   "pos": [
+    7.0,
+    1.18,
+    1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "rail-1"
+  },
+  {
+   "pos": [
+    4.6,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "leg-0--1"
+  },
+  {
+   "pos": [
+    4.6,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "leg-0-1"
+  },
+  {
+   "pos": [
+    9.4,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "leg-1--1"
+  },
+  {
+   "pos": [
+    9.4,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "leg-1-1"
+  },
+  {
+   "pos": [
+    4.708333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-0"
+  },
+  {
+   "pos": [
+    5.625,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-1"
+  },
+  {
+   "pos": [
+    6.541667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-2"
+  },
+  {
+   "pos": [
+    7.458333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-3"
+  },
+  {
+   "pos": [
+    8.375,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-4"
+  },
+  {
+   "pos": [
+    9.291667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-03",
+   "part": "roller-5"
+  },
+  {
+   "pos": [
+    21.0,
+    1.0,
+    0.0
+   ],
+   "size": [
+    5.5,
+    0.18,
+    2.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07,
+    0.09,
+    0.11
+   ],
+   "kind": 6,
+   "entity": "cv-04",
+   "part": "belt"
+  },
+  {
+   "pos": [
+    21.0,
+    1.18,
+    -1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "rail--1"
+  },
+  {
+   "pos": [
+    21.0,
+    1.18,
+    1.0
+   ],
+   "size": [
+    5.5,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "rail-1"
+  },
+  {
+   "pos": [
+    18.6,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "leg-0--1"
+  },
+  {
+   "pos": [
+    18.6,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "leg-0-1"
+  },
+  {
+   "pos": [
+    23.4,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "leg-1--1"
+  },
+  {
+   "pos": [
+    23.4,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "leg-1-1"
+  },
+  {
+   "pos": [
+    18.708333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-0"
+  },
+  {
+   "pos": [
+    19.625,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-1"
+  },
+  {
+   "pos": [
+    20.541667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-2"
+  },
+  {
+   "pos": [
+    21.458333,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-3"
+  },
+  {
+   "pos": [
+    22.375,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-4"
+  },
+  {
+   "pos": [
+    23.291667,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-04",
+   "part": "roller-5"
+  },
+  {
+   "pos": [
+    34.5,
+    1.0,
+    0.0
+   ],
+   "size": [
+    5.0,
+    0.18,
+    2.0
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.07,
+    0.09,
+    0.11
+   ],
+   "kind": 6,
+   "entity": "cv-out",
+   "part": "belt"
+  },
+  {
+   "pos": [
+    34.5,
+    1.18,
+    -1.0
+   ],
+   "size": [
+    5.0,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "rail--1"
+  },
+  {
+   "pos": [
+    34.5,
+    1.18,
+    1.0
+   ],
+   "size": [
+    5.0,
+    0.22,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.32,
+    0.44,
+    0.54
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "rail-1"
+  },
+  {
+   "pos": [
+    32.35,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "leg-0--1"
+  },
+  {
+   "pos": [
+    32.35,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "leg-0-1"
+  },
+  {
+   "pos": [
+    36.65,
+    0.5,
+    -0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "leg-1--1"
+  },
+  {
+   "pos": [
+    36.65,
+    0.5,
+    0.72
+   ],
+   "size": [
+    0.16,
+    1.0,
+    0.16
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.20800000000000002,
+    0.28600000000000003,
+    0.35100000000000003
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "leg-1-1"
+  },
+  {
+   "pos": [
+    32.5,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "roller-0"
+  },
+  {
+   "pos": [
+    33.5,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "roller-1"
+  },
+  {
+   "pos": [
+    34.5,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "roller-2"
+  },
+  {
+   "pos": [
+    35.5,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "roller-3"
+  },
+  {
+   "pos": [
+    36.5,
+    1.105,
+    0.0
+   ],
+   "size": [
+    0.08,
+    0.08,
+    1.8
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.26,
+    0.3,
+    0.34
+   ],
+   "kind": 3,
+   "entity": "cv-out",
+   "part": "roller-4"
+  },
+  {
+   "pos": [
+    1.0,
+    0.035,
+    0.0
+   ],
+   "size": [
+    68.0,
+    0.055,
+    0.1
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.08,
+    0.72,
+    0.9
+   ],
+   "kind": 5,
+   "entity": "panel-flow",
+   "part": "route-0"
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-01",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.0
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-02",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.14
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-03",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.28
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-04",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.42
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-05",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.56
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-06",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.7
+   }
+  },
+  {
+   "pos": [
+    -33.0,
+    1.4,
+    0.0
+   ],
+   "size": [
+    1.4,
+    0.3,
+    1.0
+   ],
+   "rotY": 0,
+   "color": [
+    0.12,
+    0.32,
+    0.58
+   ],
+   "kind": 4,
+   "entity": "panel-07",
+   "part": "carrier",
+   "motion": {
+    "type": "route",
+    "route": "panel-flow",
+    "offset": 0.84
+   }
+  },
+  {
+   "pos": [
+    -1.0,
+    0.035,
+    10.0
+   ],
+   "size": [
+    62.0,
+    0.055,
+    0.08
+   ],
+   "rotY": 0.0,
+   "color": [
+    0.1,
+    0.48,
+    0.62
+   ],
+   "kind": 5,
+   "entity": "agv-loop",
+   "part": "route-0"
+  },
+  {
+   "pos": [
+    30.0,
+    0.035,
+    13.0
+   ],
+   "size": [
+    6.0,
+    0.055,
+    0.08
+   ],
+   "rotY": 1.5707963267948966,
+   "color": [
+    0.1,
+    0.48,
+    0.62
+   ],
+   "kind": 5,
+   "entity": "agv-loop",
+   "part": "route-1"
+  },
+  {
+   "pos": [
+    -1.0,
+    0.035,
+    16.0
+   ],
+   "size": [
+    62.0,
+    0.055,
+    0.08
+   ],
+   "rotY": 3.141592653589793,
+   "color": [
+    0.1,
+    0.48,
+    0.62
+   ],
+   "kind": 5,
+   "entity": "agv-loop",
+   "part": "route-2"
+  },
+  {
+   "pos": [
+    -32.0,
+    0.035,
+    13.0
+   ],
+   "size": [
+    6.0,
+    0.055,
+    0.08
+   ],
+   "rotY": -1.5707963267948966,
+   "color": [
+    0.1,
+    0.48,
+    0.62
+   ],
+   "kind": 5,
+   "entity": "agv-loop",
+   "part": "route-3"
+  }
+ ]
+};
+/* ==== 10-math.js ==== */
+/* ---------------------------------------------------------------
+ * 10-math.js — 零依赖数学与随机数
+ * 约定：矩阵按 WebGL 列主序存放（out[col*4+row]）
+ * ------------------------------------------------------------- */
+var F = function (n, d) { return (typeof n === 'number' && isFinite(n)) ? n : d; };
+var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+var lerp = function (a, b, t) { return a + (b - a) * t; };
+var smoothstep = function (e0, e1, x) { var t = clamp((x - e0) / (e1 - e0 || 1e-6), 0, 1); return t * t * (3 - 2 * t); };
+
+/* 预设里的颜色按 sRGB 书写（所见即所得），渲染前转线性 */
+function toLin(c) {
+  return [Math.pow(Math.max(c[0], 0), 2.2), Math.pow(Math.max(c[1], 0), 2.2), Math.pow(Math.max(c[2], 0), 2.2)];
+}
+
+function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vadd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vmul(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function vcross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+function vnorm(a) {
+  var l = Math.sqrt(vdot(a, a)) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+}
+
+function m4identity() {
+  return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+}
+
+/* out = a * b （列主序） */
+function m4mul(a, b) {
+  var o = new Float32Array(16);
+  for (var c = 0; c < 4; c++) {
+    for (var r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[0 * 4 + r] * b[c * 4 + 0] + a[1 * 4 + r] * b[c * 4 + 1] +
+        a[2 * 4 + r] * b[c * 4 + 2] + a[3 * 4 + r] * b[c * 4 + 3];
+    }
+  }
+  return o;
+}
+
+function m4perspective(fovy, aspect, near, far) {
+  var f = 1 / Math.tan(fovy / 2), o = new Float32Array(16);
+  o[0] = f / aspect; o[5] = f; o[11] = -1;
+  o[10] = (far + near) / (near - far);
+  o[14] = (2 * far * near) / (near - far);
+  return o;
+}
+
+function m4lookAt(eye, target, up) {
+  var z = vnorm(vsub(eye, target));
+  var x = vnorm(vcross(up, z));
+  var y = vcross(z, x);
+  return new Float32Array([
+    x[0], y[0], z[0], 0,
+    x[1], y[1], z[1], 0,
+    x[2], y[2], z[2], 0,
+    -vdot(x, eye), -vdot(y, eye), -vdot(z, eye), 1
+  ]);
+}
+
+function m4ortho(l, r, b, t, n, f) {
+  var o = new Float32Array(16);
+  o[0] = 2 / (r - l); o[5] = 2 / (t - b); o[10] = -2 / (f - n);
+  o[12] = -(r + l) / (r - l); o[13] = -(t + b) / (t - b); o[14] = -(f + n) / (f - n);
+  o[15] = 1;
+  return o;
+}
+
+/* 把世界点投到 NDC；返回 [x,y,z,w] */
+function projectPoint(mvp, p) {
+  var x = p[0], y = p[1], z = p[2];
+  return [
+    mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12],
+    mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13],
+    mvp[2] * x + mvp[6] * y + mvp[10] * z + mvp[14],
+    mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15]
+  ];
+}
+
+/* mulberry32：固定 seed 必得同一序列 */
+function makeRng(seed) {
+  var a = (seed >>> 0) || 1;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ==== 20-glsl.js ==== */
+/* ---------------------------------------------------------------
+ * 20-glsl.js — GLSL 配方库（WebGL2 / GLSL ES 3.00）
+ * 每个配方都是可独立取用的字符串常量，见 references/02-配方索引.md
+ * ------------------------------------------------------------- */
+
+/* 配方 R1：值噪声与 fbm —— 全部程序化，零贴图资产 */
+var GLSL_NOISE = `
+float hash21(vec2 p){
+  p = fract(p * vec2(123.340, 456.210));
+  p += dot(p, p + 45.320);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm3(vec2 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++){ s += a * vnoise(p); p *= 2.07; a *= 0.5; }
+  return s;
+}
+float fbm5(vec2 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++){ s += a * vnoise(p); p *= 2.03; a *= 0.5; }
+  return s;
+}
+`;
+
+/* 配方 R2：解析天空（渐变 + 太阳光晕 + 云 + 背离侧色偏），无 cubemap */
+var GLSL_SKY_FN = `
+uniform vec3 uSunDir, uSunCol, uZen, uHor, uHorAway;
+uniform float uSunI;
+
+vec3 sunGlow(vec3 d, float sharp){
+  float cs = max(dot(d, uSunDir), 0.0);
+  return uSunCol * (pow(cs, sharp) * 8.0 + pow(cs, 24.0) * 0.35 + pow(cs, 4.0) * 0.07) * uSunI;
+}
+
+vec3 skyColor(vec3 d){
+  d = normalize(d);
+  float y = d.y;
+  float t = pow(clamp(y, 0.0, 1.0), 0.55);
+  vec3 c = mix(uHor, uZen, t);
+
+  vec2 sh = normalize(vec2(uSunDir.x, uSunDir.z) + vec2(1e-5));
+  vec2 dh = normalize(vec2(d.x, d.z) + vec2(1e-5));
+  float az = dot(dh, sh) * 0.5 + 0.5;
+  c = mix(uHorAway, c, smoothstep(0.05, 0.85, az));
+
+  c += sunGlow(d, 900.0);
+
+  vec2 cp = d.xz / max(y, 0.14) * 0.55 + vec2(11.3, 4.7);
+  float cl = fbm5(cp * 1.55);
+  cl = smoothstep(0.50, 0.94, cl) * smoothstep(0.0, 0.24, y);
+  vec3 cloudCol = mix(uHor * 0.92, uSunCol * 1.15, pow(max(dot(d, uSunDir), 0.0), 6.0) * 0.8);
+  c = mix(c, cloudCol, cl * 0.72);
+
+  c = mix(c, uHor * 0.78, smoothstep(0.02, -0.28, y));
+  return max(c, vec3(0.0));
+}
+`;
+
+/* 配方 R3：ACES 近似 + 伽马 */
+var GLSL_TONEMAP = `
+vec3 acesFilm(vec3 x){
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 encode(vec3 c, float exposure){
+  return pow(acesFilm(c * exposure), vec3(1.0 / 2.2));
+}
+`;
+
+/* 配方 R4：方向光阴影（PCF 3x3，深度图由 JS 侧 1024/2048 决定） */
+var GLSL_SHADOW = `
+uniform sampler2D uShadow;
+uniform highp mat4 uLightVP;
+uniform float uShadowTexel;
+uniform float uShadowOn;
+
+float shadowAt(vec3 world, vec3 n){
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 lp = uLightVP * vec4(world + n * 0.045, 1.0);
+  vec3 pc = lp.xyz / lp.w * 0.5 + 0.5;
+  if (pc.x < 0.002 || pc.x > 0.998 || pc.y < 0.002 || pc.y > 0.998) return 1.0;
+  float z = pc.z - 0.0016;
+  float s = 0.0;
+  for (int i = -1; i <= 1; i++){
+    for (int j = -1; j <= 1; j++){
+      float d = texture(uShadow, pc.xy + vec2(float(i), float(j)) * uShadowTexel).r;
+      s += (z <= d) ? 1.0 : 0.0;
+    }
+  }
+  return s / 9.0;
+}
+`;
+
+/* ---- 程序 1：天空（全屏三角形，不写深度） ---- */
+var SKY_VS = `#version 300 es
+precision highp float;
+out vec2 vNdc;
+void main(){
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vNdc = p;
+  gl_Position = vec4(p, 1.0, 1.0);
+}`;
+
+var SKY_FS = `#version 300 es
+precision highp float;
+in vec2 vNdc;
+out vec4 oColor;
+uniform vec3 uCamRight, uCamUp, uCamFwd;
+uniform float uTanHalfFov, uAspectF, uExposure;
+${GLSL_NOISE}
+${GLSL_SKY_FN}
+${GLSL_TONEMAP}
+void main(){
+  vec3 dir = normalize(uCamFwd + uCamRight * (vNdc.x * uTanHalfFov * uAspectF)
+                                + uCamUp * (vNdc.y * uTanHalfFov));
+  oColor = vec4(encode(skyColor(dir), uExposure), 1.0);
+}`;
+
+/* ---- 程序 2：地面（干湿 / 积水 / 天空反射 / 阴影 / 雾） ---- */
+var GROUND_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+uniform mat4 uProj, uView;
+uniform float uGroundSize;
+out vec3 vWorld;
+void main(){
+  vWorld = vec3(aPos.x * uGroundSize, 0.0, aPos.z * uGroundSize);
+  gl_Position = uProj * uView * vec4(vWorld, 1.0);
+}`;
+
+var GROUND_FS = `#version 300 es
+precision highp float;
+in vec3 vWorld;
+out vec4 oColor;
+uniform vec3 uCamPos;
+uniform float uWet, uExposure, uFogDensity, uFogHeight, uAmbient;
+${GLSL_NOISE}
+${GLSL_SKY_FN}
+${GLSL_TONEMAP}
+${GLSL_SHADOW}
+
+vec3 asphalt(vec2 p, float detail){
+  vec3 base = vec3(0.052, 0.055, 0.060);
+  float grain = fbm5(p * 6.0) * 0.45 + fbm3(p * 34.0) * 0.22;
+  grain = mix(0.34, grain, detail);
+  base *= 0.80 + grain * 0.55;
+  float tire = smoothstep(0.55, 0.9, fbm3(vec2(p.x * 0.9, p.y * 0.22 + 3.7)));
+  base *= 1.0 - tire * 0.20;
+  return max(base, vec3(0.0));
+}
+
+void main(){
+  vec3 P = vWorld;
+  vec3 N = vec3(0.0, 1.0, 0.0);
+  vec3 V = normalize(uCamPos - P);
+  float dist = length(uCamPos - P);
+  /* 高频细节随距离淡出：否则远处地面会走样成雪花噪声 */
+  float detail = exp(-dist * 0.030);
+
+  vec2 q = P.xz;
+  vec3 alb = asphalt(q, detail);
+
+  /* 积水：低频噪声决定覆盖，wet 推覆盖率；积水更暗、更镜面 */
+  float n1 = fbm5(q * 0.14) * 0.62 + fbm3(q * 0.55) * 0.38;
+  float cover = smoothstep(0.86 - uWet * 0.74, 1.02 - uWet * 0.60, n1);
+  float damp = smoothstep(0.02, 1.0, uWet);
+  float puddle = cover * smoothstep(0.02, 0.18, uWet);
+
+  /* 涟漪扰动：只影响反射向量，不使用时间，保持决定性 */
+  float rip = (fbm3(q * 3.1 + 7.0) - 0.5) * 0.045 * puddle;
+  vec3 Nr = normalize(N + vec3(rip, 0.0, rip * 0.8));
+
+  alb = mix(alb, alb * 0.26, damp * 0.95);
+  alb = mix(alb, vec3(0.012, 0.016, 0.021), puddle * 0.94);
+
+  float sh = shadowAt(P, N);
+  vec3 L = uSunDir;
+  float ndl = max(dot(N, L), 0.0);
+  vec3 direct = uSunCol * (uSunI * 1.35) * ndl * sh * mix(1.0, 0.35, puddle);
+
+  float rough = mix(0.90, 0.030, clamp(puddle + damp * 0.45, 0.0, 1.0));
+  vec3 R = reflect(-V, Nr);
+  float fres = 0.04 + 0.96 * pow(1.0 - max(dot(Nr, V), 0.0), 5.0);
+  float reflW = mix(0.04, 1.30, clamp(puddle + damp * 0.55, 0.0, 1.0)) * fres;
+  vec3 refl = skyColor(R);
+
+  vec3 H = normalize(L + V);
+  float spe = pow(max(dot(Nr, H), 0.0), mix(900.0, 24.0, rough)) * mix(1.0, 0.4, rough);
+  vec3 spec = uSunCol * uSunI * spe * 4.2 * sh * (0.25 + puddle * 1.2);
+
+  vec3 amb = mix(uHor * 0.14, uZen * 0.28 + uSunCol * 0.05, 0.45) * uAmbient;
+  vec3 col = alb * (direct + amb + uSunCol * 0.06) + refl * reflW + spec;
+
+  float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+  col = mix(col, uHor * 0.72, clamp(fog, 0.0, 1.0));
+
+  oColor = vec4(encode(col, uExposure), 1.0);
+}`;
+
+/* ---- 程序 3：实例化箱体（集装箱 / 灯杆 / 混凝土块）---- */
+var BOX_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec3 aOffset;
+layout(location=3) in vec3 aSize;
+layout(location=4) in float aRotY;
+layout(location=5) in vec3 aColor;
+layout(location=6) in float aKind;
+layout(location=7) in float aRotZ;
+uniform mat4 uProj, uView;
+out vec3 vWorld;
+out vec3 vNormal;
+out vec3 vObj;
+out vec3 vColor;
+out float vKind;
+void main(){
+  float cs = cos(aRotY), sn = sin(aRotY);
+  float cz = cos(aRotZ), sz = sin(aRotZ);
+  vec3 p = aPos * aSize;
+  p = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z);
+  vec3 rp = vec3(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs);
+  vec3 n = aNormal;
+  n = vec3(n.x * cz - n.y * sz, n.x * sz + n.y * cz, n.z);
+  vec3 rn = vec3(n.x * cs - n.z * sn, n.y, n.x * sn + n.z * cs);
+  vObj = p;
+  vNormal = normalize(rn);
+  vColor = aColor;
+  vKind = aKind;
+  vWorld = rp + aOffset;
+  gl_Position = uProj * uView * vec4(vWorld, 1.0);
+}`;
+
+var BOX_FS = `#version 300 es
+precision highp float;
+in vec3 vWorld;
+in vec3 vNormal;
+in vec3 vObj;
+in vec3 vColor;
+in float vKind;
+out vec4 oColor;
+uniform vec3 uCamPos;
+uniform float uExposure, uWet, uFogDensity, uAmbient;
+uniform float uDebug;
+${GLSL_NOISE}
+${GLSL_SKY_FN}
+${GLSL_TONEMAP}
+${GLSL_SHADOW}
+
+void main(){
+  if (uDebug > 0.5) { oColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
+  vec3 N = normalize(vNormal);
+  vec3 V = normalize(uCamPos - vWorld);
+  vec3 alb = vColor;
+
+  if (vKind < 0.5){
+    /* 集装箱：横向瓦楞 + 锈斑 + 顶部蒙尘 */
+    float ridge = 0.5 + 0.5 * sin(vObj.y * 62.0);
+    float ridge2 = 0.5 + 0.5 * sin(vObj.x * 46.0 + vObj.z * 46.0);
+    float corr = mix(ridge, ridge2, step(0.5, abs(N.y)));
+    alb *= 0.80 + corr * 0.34;
+    float rust = smoothstep(0.56, 0.88, fbm5(vObj.xz * 2.8 + vObj.y * 1.7));
+    rust = max(rust, smoothstep(0.72, 0.97, fbm3(vObj.xy * 5.1)) * 0.7);
+    alb = mix(alb, vec3(0.30, 0.135, 0.062), rust * 0.66);
+    float top = smoothstep(0.2, 0.5, vObj.y / max(length(vObj.y), 1e-3) * 0.5 + 0.5);
+    alb *= 1.0 - top * 0.10;
+  } else if (vKind < 1.5){
+    /* 灯杆：深金属 + 顶端灯带自发光 */
+    alb = alb * 0.55;
+    float band = smoothstep(0.88, 0.97, (vObj.y / 0.5) * 0.5 + 0.5);
+    alb += vec3(1.0, 0.92, 0.75) * band * 2.6;
+  } else if (vKind < 2.5){
+    /* 混凝土 / 挡墙 */
+    alb *= 0.9 + fbm5(vObj.xz * 7.0) * 0.3;
+  } else if (vKind < 3.5){
+    /* 工业烤漆金属：细微橘皮与加工接缝 */
+    alb *= 0.94 + vnoise(vObj.xy * 38.0 + vObj.z * 3.0) * 0.10;
+    float seam = smoothstep(0.475, 0.495, abs(fract(vObj.y * 0.5) - 0.5));
+    alb *= 1.0 - seam * 0.08;
+  } else if (vKind < 4.5){
+    /* 光伏组件：电池片网格与细金属栅线 */
+    vec2 cell = fract(vObj.xz * vec2(2.4, 3.2));
+    float grid = 1.0 - smoothstep(0.025, 0.065, min(min(cell.x, 1.0-cell.x), min(cell.y, 1.0-cell.y)));
+    alb = mix(alb * 0.72, vec3(0.28, 0.48, 0.64), grid * 0.65);
+  } else if (vKind < 5.5){
+    /* 状态灯 / 路线 / 灯带：颜色由实例给出，喂给 bloom */
+    alb *= 0.24;
+  } else if (vKind < 6.5){
+    /* 橡胶、输送带 */
+    alb *= 0.42 + vnoise(vObj.xz * 28.0) * 0.08;
+  } else {
+    /* 屏幕与玻璃：深色底配扫描线 */
+    float scan = 0.5 + 0.5 * sin(vObj.y * 48.0);
+    alb = alb * (0.35 + scan * 0.12) + vec3(0.01, 0.08, 0.11) * scan;
+  }
+
+  float wet = clamp(uWet * 0.8 + 0.05, 0.0, 1.0);
+  alb = mix(alb, alb * 0.55, wet);
+
+  float sh = shadowAt(vWorld, N);
+  vec3 L = uSunDir;
+  float ndl = max(dot(N, L), 0.0);
+  vec3 direct = uSunCol * (uSunI * 1.35) * ndl * sh;
+
+  float rough = mix(0.78, 0.18, wet);
+  vec3 H = normalize(L + V);
+  float spe = pow(max(dot(N, H), 0.0), mix(90.0, 16.0, rough));
+  vec3 spec = uSunCol * uSunI * spe * (1.4 + wet * 2.0) * sh;
+
+  vec3 R = reflect(-V, N);
+  float fres = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+  vec3 refl = skyColor(R) * (0.10 + fres * 0.55) * wet;
+
+  vec3 amb = mix(uHor * 0.13, uZen * 0.26 + uSunCol * 0.05, N.y * 0.5 + 0.5) * uAmbient;
+  vec3 col = alb * (direct + amb) + spec + refl * 0.55;
+  if (vKind > 4.5 && vKind < 5.5) col += vColor * 3.2;
+  if (vKind > 6.5) col += vColor * 0.55;
+
+  float dist = length(uCamPos - vWorld);
+  float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+  col = mix(col, uHor * 0.72, clamp(fog, 0.0, 1.0));
+
+  oColor = vec4(encode(col, uExposure), 1.0);
+}`;
+
+/* ---- 程序 4：阴影深度（只写深度）---- */
+var DEPTH_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=2) in vec3 aOffset;
+layout(location=3) in vec3 aSize;
+layout(location=4) in float aRotY;
+layout(location=7) in float aRotZ;
+uniform mat4 uLightVP;
+void main(){
+  float cs = cos(aRotY), sn = sin(aRotY);
+  float cz = cos(aRotZ), sz = sin(aRotZ);
+  vec3 p = aPos * aSize;
+  p = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z);
+  vec3 rp = vec3(p.x * cs - p.z * sn, p.y, p.x * sn + p.z * cs);
+  gl_Position = uLightVP * vec4(rp + aOffset, 1.0);
+}`;
+
+var DEPTH_FS = `#version 300 es
+precision highp float;
+void main(){}`;
+
+/* ===== 后处理链 =====
+   顺序：场景(MSAA) → 解析 → 亮部提取 → 横向模糊 → 纵向模糊 → 合成(泛光+暗角+颗粒+抖动)
+   全部确定性：颗粒与抖动用屏幕坐标哈希，不读时间。 */
+
+var POST_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){
+  /* 全屏三角形，不需要顶点缓冲 */
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vUv = p * 0.5 + 0.5;
+  gl_Position = vec4(p, 0.0, 1.0);
+}`;
+
+var BRIGHT_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 oColor;
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+uniform float uThreshold;
+void main(){
+  /* 4 点采样做一次半分辨率降采样，避免单点采样产生闪烁 */
+  vec3 c = texture(uTex, vUv + uTexel * vec2(-0.5, -0.5)).rgb;
+  c += texture(uTex, vUv + uTexel * vec2( 0.5, -0.5)).rgb;
+  c += texture(uTex, vUv + uTexel * vec2(-0.5,  0.5)).rgb;
+  c += texture(uTex, vUv + uTexel * vec2( 0.5,  0.5)).rgb;
+  c *= 0.25;
+  float l = max(max(c.r, c.g), c.b);
+  float k = max(l - uThreshold, 0.0);
+  c *= k / max(l, 1e-4);
+  oColor = vec4(c, 1.0);
+}`;
+
+var BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 oColor;
+uniform sampler2D uTex;
+uniform vec2 uDir;
+void main(){
+  /* 可分离高斯，9 抽头 */
+  vec3 c = texture(uTex, vUv).rgb * 0.2270270;
+  c += (texture(uTex, vUv + uDir).rgb + texture(uTex, vUv - uDir).rgb) * 0.1945946;
+  c += (texture(uTex, vUv + uDir * 2.0).rgb + texture(uTex, vUv - uDir * 2.0).rgb) * 0.1216216;
+  c += (texture(uTex, vUv + uDir * 3.0).rgb + texture(uTex, vUv - uDir * 3.0).rgb) * 0.0540541;
+  c += (texture(uTex, vUv + uDir * 4.0).rgb + texture(uTex, vUv - uDir * 4.0).rgb) * 0.0162162;
+  oColor = vec4(c, 1.0);
+}`;
+
+var COMPOSITE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 oColor;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uBloomI, uVignette, uGrain, uDither;
+
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+void main(){
+  vec3 c = texture(uScene, vUv).rgb;
+  c += texture(uBloom, vUv).rgb * uBloomI;
+
+  /* 暗角：中心不受影响，四角压暗，避免"平铺感" */
+  vec2 d = vUv - 0.5;
+  float vig = 1.0 - uVignette * smoothstep(0.18, 0.80, dot(d, d) * 2.0);
+  c *= vig;
+
+  /* 胶片颗粒：屏幕坐标哈希，确定性 */
+  c += (hash(gl_FragCoord.xy) - 0.5) * uGrain;
+
+  /* 抖动抗带：消除天空渐变的色阶带，确定性 */
+  c += (hash(gl_FragCoord.xy + 37.0) - 0.5) * uDither;
+
+  oColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+/* ==== 30-scene.js ==== */
+/* ---------------------------------------------------------------
+ * 30-scene.js — 渲染器装配：实例化几何 / 阴影 / 相机 / 绘制循环
+ * 零依赖，只用 WebGL2 与自带数学库
+ * ------------------------------------------------------------- */
+
+var SCENE = {
+  gl: null, canvas: null, W: 1, H: 1, dpr: 1,
+  progs: {}, cube: null, ground: null, shadow: null,
+  objects: [], labels: [], drawCalls: 0, tris: 0, frames: 0,
+  quality: { msaa: 4, shadowSize: 2048, dprCap: 1.5, groundSize: 260 }
+};
+
+function glCompile(gl, type, src) {
+  var s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    var log = gl.getShaderInfoLog(s) || '';
+    window.__forgeErrors.push('shader: ' + log.slice(0, 400));
+    throw new Error('shader compile failed: ' + log.slice(0, 200));
+  }
+  return s;
+}
+
+function glProgram(gl, vs, fs) {
+  var p = gl.createProgram();
+  var v = glCompile(gl, gl.VERTEX_SHADER, vs);
+  var f = glCompile(gl, gl.FRAGMENT_SHADER, fs);
+  gl.attachShader(p, v); gl.attachShader(p, f);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    var log = gl.getProgramInfoLog(p) || '';
+    window.__forgeErrors.push('link: ' + log.slice(0, 400));
+    throw new Error('program link failed: ' + log.slice(0, 200));
+  }
+  gl.deleteShader(v); gl.deleteShader(f);
+  return p;
+}
+
+/* 单位立方体：24 顶点 / 36 索引，逐面法线（逆时针朝外，配 cullFace BACK） */
+var CUBE_FACES = [
+  { n: [0, 0, 1],  c: [[-0.5, -0.5, 0.5],  [0.5, -0.5, 0.5],  [0.5, 0.5, 0.5],  [-0.5, 0.5, 0.5]] },
+  { n: [0, 0, -1], c: [[0.5, -0.5, -0.5],  [-0.5, -0.5, -0.5],[-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]] },
+  { n: [1, 0, 0],  c: [[0.5, -0.5, 0.5],   [0.5, -0.5, -0.5], [0.5, 0.5, -0.5],  [0.5, 0.5, 0.5]] },
+  { n: [-1, 0, 0], c: [[-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5],  [-0.5, 0.5, -0.5]] },
+  { n: [0, 1, 0],  c: [[-0.5, 0.5, 0.5],   [0.5, 0.5, 0.5],   [0.5, 0.5, -0.5],  [-0.5, 0.5, -0.5]] },
+  { n: [0, -1, 0], c: [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5],  [-0.5, -0.5, 0.5]] }
+];
+
+function makeCube(gl) {
+  var P = [], N = [], I = [];
+  for (var f = 0; f < CUBE_FACES.length; f++) {
+    var face = CUBE_FACES[f];
+    for (var c = 0; c < 4; c++) {
+      P.push(face.c[c][0], face.c[c][1], face.c[c][2]);
+      N.push(face.n[0], face.n[1], face.n[2]);
+    }
+    var b = f * 4;
+    I.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  var vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  var pb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(P), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  var nb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(N), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  var ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao: vao, count: I.length, instances: 0, buf: {} };
+}
+
+function makeGround(gl) {
+  var vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  var b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  var i = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i);
+  /* 绕序必须让法线朝 +Y（从上方看是逆时针），否则会被 BACK 剔除掉、地面整块消失 */
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0, 2, 1, 0, 3, 2]), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao: vao, count: 6 };
+}
+
+/* 场景内容生成：同一 seed 必得同一布局 */
+function buildObjects(seed) {
+  var rng = makeRng(seed || 4207);
+  var out = [];
+  var palette = [
+    [0.62, 0.18, 0.15], [0.16, 0.34, 0.52], [0.20, 0.42, 0.30],
+    [0.68, 0.38, 0.12], [0.42, 0.44, 0.46], [0.55, 0.52, 0.26]
+  ];
+  /* 集装箱：两排，带堆叠 */
+  for (var row = 0; row < 2; row++) {
+    var z = row === 0 ? -13 : 11;
+    var x0 = -26;
+    for (var i = 0; i < 8; i++) {
+      if (rng() < 0.16) continue;
+      var w = 12.2, h = 2.6 + rng() * 0.06, d = 2.44;
+      var cx = x0 + i * 6.6 + (rng() - 0.5) * 0.5;
+      var cz = z + (rng() - 0.5) * 1.1;
+      var col = palette[(rng() * palette.length) | 0];
+      var stack = rng() < 0.34 ? 1 + ((rng() * 2) | 0) : 0;
+      for (var s = 0; s <= stack; s++) {
+        out.push({
+          pos: [cx, h * 0.5 + s * h, cz],
+          size: [w, h, d],
+          rotY: (rng() - 0.5) * 0.035,
+          color: [col[0] * (0.9 + rng() * 0.2), col[1] * (0.9 + rng() * 0.2), col[2] * (0.9 + rng() * 0.2)],
+          kind: 0
+        });
+      }
+    }
+  }
+  /* 灯杆：竖向细长 + 顶部灯带 */
+  var masts = [[-30, -22], [30, -22], [-30, 20], [30, 20], [0, 30]];
+  for (var m = 0; m < masts.length; m++) {
+    out.push({
+      pos: [masts[m][0], 11, masts[m][1]], size: [0.42, 22, 0.42],
+      rotY: 0, color: [0.20, 0.22, 0.25], kind: 1
+    });
+    out.push({
+      pos: [masts[m][0], 22.2, masts[m][1]], size: [2.0, 0.55, 2.0],
+      rotY: 0.4, color: [0.26, 0.27, 0.30], kind: 1
+    });
+  }
+  /* 挡墙与混凝土块 */
+  for (var k = 0; k < 6; k++) {
+    out.push({
+      pos: [-34 + k * 13 + rng() * 2, 0.55, 24 + rng() * 3],
+      size: [5.0, 1.1, 0.9], rotY: (rng() - 0.5) * 0.1,
+      color: [0.44, 0.44, 0.43], kind: 2
+    });
+  }
+  /* 仓库体量，给背景一个压住画面的元素 */
+  out.push({ pos: [-2, 5, -34], size: [46, 10, 12], rotY: 0.02, color: [0.30, 0.31, 0.33], kind: 0 });
+  return out;
+}
+
+function uploadInstances(gl, mesh, objs) {
+  var n = objs.length;
+  /* 关键：实例属性必须记在目标 VAO 上，否则绘制时读不到 → 全部退化到原点 */
+  gl.bindVertexArray(mesh.vao);
+  var off = new Float32Array(n * 3), siz = new Float32Array(n * 3);
+  var rot = new Float32Array(n), col = new Float32Array(n * 3), kind = new Float32Array(n);
+  var rotZ = new Float32Array(n);
+  for (var i = 0; i < n; i++) {
+    var o = objs[i];
+    off[i * 3] = o.pos[0]; off[i * 3 + 1] = o.pos[1]; off[i * 3 + 2] = o.pos[2];
+    siz[i * 3] = o.size[0]; siz[i * 3 + 1] = o.size[1]; siz[i * 3 + 2] = o.size[2];
+    rot[i] = o.rotY || 0;
+    rotZ[i] = o.rotZ || 0;
+    var lc = toLin(o.color);
+    col[i * 3] = lc[0]; col[i * 3 + 1] = lc[1]; col[i * 3 + 2] = lc[2];
+    kind[i] = o.kind;
+  }
+  var specs = [[2, off, 3], [3, siz, 3], [4, rot, 1], [5, col, 3], [6, kind, 1], [7, rotZ, 1]];
+  for (var s = 0; s < specs.length; s++) {
+    var loc = specs[s][0], data = specs[s][1], sz = specs[s][2];
+    var b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(loc, 1);
+    mesh.buf[loc] = b;
+  }
+  mesh.instances = n;
+  mesh.off = off; mesh.rot = rot; mesh.rotZ = rotZ;
+  /* 保留颜色缓冲，供状态灯呼吸等逐帧改动使用；col0 是未调制的基准色 */
+  mesh.col = col; mesh.col0 = col.slice();
+  gl.bindVertexArray(null);
+}
+
+function initGL(canvas, quality) {
+  var gl = canvas.getContext('webgl2', {
+    antialias: quality.msaa > 0, alpha: false, depth: true,
+    powerPreference: 'high-performance', preserveDrawingBuffer: false
+  });
+  if (!gl) throw new Error('WebGL2 unavailable');
+  SCENE.gl = gl;
+  SCENE.canvas = canvas;
+  /* 质量档来自 QUALITY_TIERS，缺 groundSize 等场景参数；必须与默认值合并，
+     否则 uniform 收到 undefined → 地面四边形退化为零面积、整块不绘制（曾致整屏只有天空） */
+  SCENE.quality = { groundSize: 260, msaa: 4, shadowSize: 2048, dprCap: 1.5 };
+  if (quality) for (var qk in quality) if (quality[qk] !== undefined) SCENE.quality[qk] = quality[qk];
+
+  SCENE.progs.sky = glProgram(gl, SKY_VS, SKY_FS);
+  SCENE.progs.ground = glProgram(gl, GROUND_VS, GROUND_FS);
+  SCENE.progs.box = glProgram(gl, BOX_VS, BOX_FS);
+  SCENE.progs.depth = glProgram(gl, DEPTH_VS, DEPTH_FS);
+  SCENE.progs.bright = glProgram(gl, POST_VS, BRIGHT_FS);
+  SCENE.progs.blur = glProgram(gl, POST_VS, BLUR_FS);
+  SCENE.progs.composite = glProgram(gl, POST_VS, COMPOSITE_FS);
+  SCENE.post = { msaa: false, ok: false, bloomOk: false };
+  resizePost(gl, SCENE.post, SCENE.W || 1, SCENE.H || 1,
+             Math.min(4, SCENE.quality.msaa || 0));
+
+  SCENE.cube = makeCube(gl);
+  SCENE.ground = makeGround(gl);
+
+  /* 阴影深度图 */
+  var ss = quality.shadowSize;
+  var tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, ss, ss);
+  /* 深度纹理不能线性过滤（会变 incomplete，采样恒为 0 → 全屏落影），必须 NEAREST */
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  var fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  SCENE.shadow = { tex: tex, fbo: fbo, size: ss, ok: st === gl.FRAMEBUFFER_COMPLETE };
+
+  SCENE.objects = window.__SCENE_DATA ? window.__SCENE_DATA.objects : buildObjects(window.__forgeParams.seed);
+  SCENE.quality.groundSize = window.__SCENE_DATA ? (window.__SCENE_DATA.spec.groundSize || 180) : 260;
+  uploadInstances(gl, SCENE.cube, SCENE.objects);
+  if (window.__SCENE_DATA && typeof initMotion === 'function') initMotion();
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  return gl;
+}
+
+/* 相机：轨道控制（拖拽旋转 / 滚轮缩放） */
+var CAM = {
+  target: [0, 3, 0], dist: 42, yaw: -0.55, pitch: 0.22, fov: 46,
+  eye: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], fwd: [0, 0, -1]
+};
+
+function camUpdate() {
+  var cp = Math.cos(CAM.pitch), sp = Math.sin(CAM.pitch);
+  CAM.eye = [
+    CAM.target[0] + CAM.dist * cp * Math.sin(CAM.yaw),
+    CAM.target[1] + CAM.dist * sp,
+    CAM.target[2] + CAM.dist * cp * Math.cos(CAM.yaw)
+  ];
+  var f = vnorm(vsub(CAM.target, CAM.eye));
+  CAM.fwd = f;
+  CAM.right = vnorm(vcross(f, [0, 1, 0]));
+  CAM.up = vcross(CAM.right, f);
+}
+
+function camFromPreset(cam) {
+  if (!cam) return;
+  if (cam.eye) {
+    CAM.eye = cam.eye.slice();
+    var t = cam.target || [0, 1.5, 0];
+    CAM.target = t.slice();
+    var d = vsub(CAM.eye, CAM.target);
+    CAM.dist = Math.sqrt(vdot(d, d));
+    CAM.pitch = Math.asin(clamp(vnorm(d)[1], -0.999, 0.999));
+    CAM.yaw = Math.atan2(d[0], d[2]);
+    if (cam.fov) CAM.fov = cam.fov;
+  }
+  camUpdate();
+}
+
+function lightMatrix() {
+  var L = window.__forgeParams.sun.dir;
+  var center = [0, 4, -4];
+  var eye = vadd(center, vmul(vnorm(L), 150));
+  var view = m4lookAt(eye, center, [0, 1, 0]);
+  var proj = m4ortho(-70, 70, -70, 70, 1, 320);
+  return m4mul(proj, view);
+}
+
+function u1f(gl, p, n, v) { var l = gl.getUniformLocation(p, n); if (l) gl.uniform1f(l, v); }
+function u2v(gl, p, n, a, b) { var l = gl.getUniformLocation(p, n); if (l) gl.uniform2f(l, a, b); }
+function bindTex(gl, p, n, tex, unit) {
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  var l = gl.getUniformLocation(p, n);
+  if (l) gl.uniform1i(l, unit);
+}
+function u3v(gl, p, n, v) { var l = gl.getUniformLocation(p, n); if (l) gl.uniform3fv(l, v); }
+function uM4(gl, p, n, v) { var l = gl.getUniformLocation(p, n); if (l) gl.uniformMatrix4fv(l, false, v); }
+
+/* ===== 后处理资源 =====
+   场景先画进离屏缓冲（有 MSAA 时先画进多重采样缓冲再 blit 解析），
+   然后走 亮部提取 → 横向模糊 → 纵向模糊 → 合成。 */
+
+function newTex(gl, w, h) {
+  var t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+function disposePost(gl, post) {
+  if (!post) return;
+  ['resolveTex', 'bloomATex', 'bloomBTex', 'msaaColor', 'msaaDepth'].forEach(function (k) {
+    if (post[k]) { if (k.indexOf('msaa') === 0) gl.deleteRenderbuffer(post[k]); else gl.deleteTexture(post[k]); post[k] = null; }
+  });
+  ['resolveFbo', 'bloomAFbo', 'bloomBFbo', 'msaaFbo'].forEach(function (k) {
+    if (post[k]) { gl.deleteFramebuffer(post[k]); post[k] = null; }
+  });
+}
+
+function resizePost(gl, post, W, H, samples) {
+  disposePost(gl, post);
+  post.w = W; post.h = H;
+  post.bw = Math.max(1, W >> 2); post.bh = Math.max(1, H >> 2);
+
+  /* 单采样解析目标 */
+  post.resolveTex = newTex(gl, W, H);
+  post.resolveFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, post.resolveFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, post.resolveTex, 0);
+  post.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+
+  /* 泛光两张（1/4 分辨率，乒乓） */
+  post.bloomATex = newTex(gl, post.bw, post.bh);
+  post.bloomAFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, post.bloomAFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, post.bloomATex, 0);
+
+  post.bloomBTex = newTex(gl, post.bw, post.bh);
+  post.bloomBFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, post.bloomBFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, post.bloomBTex, 0);
+  post.bloomOk = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+
+  /* 多重采样场景缓冲（msaa>0 时） */
+  post.samples = samples || 0;
+  if (post.samples > 0) {
+    post.msaaColor = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, post.msaaColor);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, post.samples, gl.RGBA8, W, H);
+    post.msaaDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, post.msaaDepth);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, post.samples, gl.DEPTH_COMPONENT24, W, H);
+    post.msaaFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaaFbo);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, post.msaaColor);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, post.msaaDepth);
+    post.msaaOk = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    /* 多重采样缓冲不可用时退回单采样，页面仍要能出图 */
+    if (!post.msaaOk) { gl.deleteFramebuffer(post.msaaFbo); post.msaaFbo = null; }
+  } else {
+    post.msaaFbo = null; post.msaaOk = false;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  post.msaa = !!post.msaaFbo;
+}
+
+window.__SCENE = SCENE;  /* 调试用：暴露内部状态 */
+function drawScene() {
+  var gl = SCENE.gl;
+  if (!gl) return;
+  var P = window.__forgeParams;
+  var W = SCENE.W, H = SCENE.H;
+  if (window.__SCENE_DATA && typeof updateMotion === 'function') updateMotion();
+  camUpdate();
+  SCENE.drawCalls = 0;
+
+  var aspect = W / Math.max(H, 1);
+  var proj = m4perspective(CAM.fov * Math.PI / 180, aspect, 0.35, 900);
+  var view = m4lookAt(CAM.eye, CAM.target, [0, 1, 0]);
+  var lightVP = lightMatrix();
+  var tanHalf = Math.tan(CAM.fov * Math.PI / 360);
+
+  /* --- pass 1：阴影 --- */
+  if (SCENE.shadow.ok) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, SCENE.shadow.fbo);
+    gl.viewport(0, 0, SCENE.shadow.size, SCENE.shadow.size);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(SCENE.progs.depth);
+    uM4(gl, SCENE.progs.depth, 'uLightVP', lightVP);
+    gl.bindVertexArray(SCENE.cube.vao);
+    gl.drawElementsInstanced(gl.TRIANGLES, SCENE.cube.count, gl.UNSIGNED_SHORT, 0, SCENE.cube.instances);
+    SCENE.drawCalls++;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /* --- pass 2：主画面（先画进离屏缓冲，后处理随后消费） --- */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, SCENE.post.msaa ? SCENE.post.msaaFbo : SCENE.post.resolveFbo);
+  gl.viewport(0, 0, W, H);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  var pSky = SCENE.progs.sky;
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(pSky);
+  u3v(gl, pSky, 'uCamRight', CAM.right);
+  u3v(gl, pSky, 'uCamUp', CAM.up);
+  u3v(gl, pSky, 'uCamFwd', CAM.fwd);
+  u1f(gl, pSky, 'uTanHalfFov', tanHalf);
+  u1f(gl, pSky, 'uAspectF', aspect);
+  u1f(gl, pSky, 'uExposure', P.exposure);
+  u3v(gl, pSky, 'uSunDir', vnorm(P.sun.dir));
+  u3v(gl, pSky, 'uSunCol', toLin(P.sun.color));
+  u1f(gl, pSky, 'uSunI', P.sun.intensity);
+  u3v(gl, pSky, 'uZen', toLin(P.sky.zenith));
+  u3v(gl, pSky, 'uHor', toLin(P.sky.horizon));
+  u3v(gl, pSky, 'uHorAway', toLin(P.sky.horizonAway));
+  gl.bindVertexArray(null);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  SCENE.drawCalls++;
+  gl.enable(gl.DEPTH_TEST);
+
+  var activeTex = 0;
+  var pG = SCENE.progs.ground;
+  gl.useProgram(pG);
+  uM4(gl, pG, 'uProj', proj);
+  uM4(gl, pG, 'uView', view);
+  u3v(gl, pG, 'uCamPos', CAM.eye);
+  u1f(gl, pG, 'uGroundSize', SCENE.quality.groundSize);
+  u1f(gl, pG, 'uWet', P.wet);
+  u1f(gl, pG, 'uExposure', P.exposure);
+  u1f(gl, pG, 'uFogDensity', P.fogDensity);
+  u1f(gl, pG, 'uAmbient', P.ambient);
+  u3v(gl, pG, 'uSunDir', vnorm(P.sun.dir));
+  u3v(gl, pG, 'uSunCol', toLin(P.sun.color));
+  u1f(gl, pG, 'uSunI', P.sun.intensity);
+  u3v(gl, pG, 'uZen', toLin(P.sky.zenith));
+  u3v(gl, pG, 'uHor', toLin(P.sky.horizon));
+  u3v(gl, pG, 'uHorAway', toLin(P.sky.horizonAway));
+  uM4(gl, pG, 'uLightVP', lightVP);
+  u1f(gl, pG, 'uShadowTexel', 1 / SCENE.shadow.size);
+  u1f(gl, pG, 'uShadowOn', (SCENE.shadow.ok && !P.noShadow) ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, SCENE.shadow.tex);
+  var l0 = gl.getUniformLocation(pG, 'uShadow');
+  if (l0) gl.uniform1i(l0, 0);
+  gl.bindVertexArray(SCENE.ground.vao);
+  gl.drawElements(gl.TRIANGLES, SCENE.ground.count, gl.UNSIGNED_SHORT, 0);
+  SCENE.drawCalls++;
+
+  var pB = SCENE.progs.box;
+  gl.useProgram(pB);
+  uM4(gl, pB, 'uProj', proj);
+  uM4(gl, pB, 'uView', view);
+  u3v(gl, pB, 'uCamPos', CAM.eye);
+  u1f(gl, pB, 'uExposure', P.exposure);
+  u1f(gl, pB, 'uWet', P.wet);
+  u1f(gl, pB, 'uDebug', window.__forgeParams.debug ? 1 : 0);
+  u1f(gl, pB, 'uFogDensity', P.fogDensity);
+  u1f(gl, pB, 'uAmbient', P.ambient);
+  u3v(gl, pB, 'uSunDir', vnorm(P.sun.dir));
+  u3v(gl, pB, 'uSunCol', toLin(P.sun.color));
+  u1f(gl, pB, 'uSunI', P.sun.intensity);
+  u3v(gl, pB, 'uZen', toLin(P.sky.zenith));
+  u3v(gl, pB, 'uHor', toLin(P.sky.horizon));
+  u3v(gl, pB, 'uHorAway', toLin(P.sky.horizonAway));
+  uM4(gl, pB, 'uLightVP', lightVP);
+  u1f(gl, pB, 'uShadowTexel', 1 / SCENE.shadow.size);
+  u1f(gl, pB, 'uShadowOn', (SCENE.shadow.ok && !P.noShadow) ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, SCENE.shadow.tex);
+  var l1 = gl.getUniformLocation(pB, 'uShadow');
+  if (l1) gl.uniform1i(l1, 0);
+  gl.bindVertexArray(SCENE.cube.vao);
+  gl.drawElementsInstanced(gl.TRIANGLES, SCENE.cube.count, gl.UNSIGNED_SHORT, 0, SCENE.cube.instances);
+  SCENE.drawCalls++;
+
+  SCENE.tris = (SCENE.cube.count / 3) * SCENE.cube.instances + 2;
+
+  /* --- pass 3：后处理 --- */
+  var post = SCENE.post;
+  gl.bindVertexArray(null);
+  if (post.msaa) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, post.msaaFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, post.resolveFbo);
+    gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  if (post.bloomOk) {
+    gl.disable(gl.DEPTH_TEST);
+    /* 亮部提取 + 降采样到 1/4 */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, post.bloomAFbo);
+    gl.viewport(0, 0, post.bw, post.bh);
+    var pBr = SCENE.progs.bright;
+    gl.useProgram(pBr);
+    bindTex(gl, pBr, 'uTex', post.resolveTex, 0);
+    u2v(gl, pBr, 'uTexel', 1 / W, 1 / H);
+    u1f(gl, pBr, 'uThreshold', P.bloomThreshold);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    SCENE.drawCalls++;
+
+    /* 横向 → 纵向模糊 */
+    var pBl = SCENE.progs.blur;
+    gl.useProgram(pBl);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, post.bloomBFbo);
+    bindTex(gl, pBl, 'uTex', post.bloomATex, 0);
+    u2v(gl, pBl, 'uDir', P.bloomRadius / post.bw, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    SCENE.drawCalls++;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, post.bloomAFbo);
+    bindTex(gl, pBl, 'uTex', post.bloomBTex, 0);
+    u2v(gl, pBl, 'uDir', 0, P.bloomRadius / post.bh);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    SCENE.drawCalls++;
+  }
+  /* 合成到屏幕：泛光 + 暗角 + 颗粒 + 抖动 */
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  var pC = SCENE.progs.composite;
+  gl.useProgram(pC);
+  bindTex(gl, pC, 'uScene', post.resolveTex, 0);
+  bindTex(gl, pC, 'uBloom', post.bloomOk ? post.bloomATex : post.resolveTex, 1);
+  u1f(gl, pC, 'uBloomI', post.bloomOk ? P.bloom : 0);
+  u1f(gl, pC, 'uVignette', P.vignette);
+  u1f(gl, pC, 'uGrain', P.grain);
+  u1f(gl, pC, 'uDither', P.dither);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  SCENE.drawCalls++;
+  gl.enable(gl.DEPTH_TEST);
+
+  SCENE.frames++;
+  updateLabels(proj, view);
+  window.__stats = {
+    calls: SCENE.drawCalls, tris: SCENE.tris, frames: SCENE.frames,
+    objects: SCENE.objects.length, shadow: SCENE.shadow.size,
+    msaa: (SCENE.post && SCENE.post.msaa) ? SCENE.post.samples : 0,
+    dpr: SCENE.dpr, res: [W, H],
+    bloom: (SCENE.post && SCENE.post.bloomOk) ? +P.bloom.toFixed(2) : 0,
+    vignette: +P.vignette.toFixed(2), grain: +P.grain.toFixed(3),
+    camera: [CAM.eye.map(function (v) { return +v.toFixed(2); })],
+    exposure: P.exposure, wet: P.wet, preset: P.preset,
+    simTime: SCENE.motion ? +SCENE.motion.time.toFixed(3) : 0,
+    playing: SCENE.motion ? SCENE.motion.playing : false,
+    exploded: SCENE.motion ? SCENE.motion.explode > 0.99 : false,
+    stage: SCENE.motion ? SCENE.motion.stage : 0,
+    stageTarget: SCENE.motion ? SCENE.motion.stageTarget : 0,
+    single: SCENE.motion ? SCENE.motion.single : null,
+    cruise: SCENE.motion ? !!SCENE.motion.cruise : false,
+    selected: SCENE.selected || null
+  };
+  /* 帧计数：执行器与门禁靠它判断"已画出若干帧" */
+  window.__frames = (window.__frames || 0) + 1;
+}
+
+/* 标注层：世界点投到屏幕，DOM 呈现 */
+function updateLabels(proj, view) {
+  var host = document.getElementById('labels');
+  if (!host) return;
+  if (!window.__forgeParams.labelsOn) { host.style.display = 'none'; return; }
+  host.style.display = '';
+  var mvp = m4mul(proj, view);
+  var anchors = window.__forgeParams.labels;
+  if (host.childElementCount !== anchors.length) {
+    host.innerHTML = '';
+    for (var i = 0; i < anchors.length; i++) {
+      var d = document.createElement('div');
+      d.className = 'label';
+      d.textContent = anchors[i].text;
+      host.appendChild(d);
+    }
+  }
+  for (var j = 0; j < anchors.length; j++) {
+    var el = host.childNodes[j];
+    var cl = projectPoint(mvp, anchors[j].at || anchors[j].pos);
+    var w = cl[3] || 1;
+    var nx = cl[0] / w, ny = cl[1] / w;
+    var vis = w > 0 && Math.abs(nx) < 1.05 && Math.abs(ny) < 1.05;
+    el.style.left = ((nx * 0.5 + 0.5) * SCENE.W / SCENE.dpr) + 'px';
+    el.style.top = ((-ny * 0.5 + 0.5) * SCENE.H / SCENE.dpr) + 'px';
+    el.className = 'label' + (vis ? '' : ' dim');
+  }
+}
+
+function resize() {
+  var gl = SCENE.gl;
+  var canvas = SCENE.canvas;
+  var cap = SCENE.quality.dprCap;
+  var dpr = Math.min(window.devicePixelRatio || 1, cap);
+  var cssW = canvas.clientWidth || window.innerWidth;
+  var cssH = canvas.clientHeight || window.innerHeight;
+  SCENE.dpr = dpr;
+  SCENE.W = Math.max(1, Math.round(cssW * dpr));
+  SCENE.H = Math.max(1, Math.round(cssH * dpr));
+  canvas.width = SCENE.W;
+  canvas.height = SCENE.H;
+  if (gl) {
+    gl.viewport(0, 0, SCENE.W, SCENE.H);
+    if (SCENE.post) resizePost(gl, SCENE.post, SCENE.W, SCENE.H,
+                               Math.min(4, SCENE.quality.msaa || 0));
+  }
+}
+
+/* ==== 35-motion.js ==== */
+/* ---------------------------------------------------------------
+ * 35-motion.js — 通用场景：确定性动画、语义化分段拆解、实体点选、
+ *                组件清单 / 元件档案 / 分区图 / 巡航 / 提示条
+ * 时间只由 motion.time 驱动；?time=8&play=0 可复现同一帧。
+ * ------------------------------------------------------------- */
+
+var STATUS_CN = { running: '运行中', idle: '待机', warning: '告警', error: '故障', offline: '离线' };
+
+function initMotion() {
+  var data = window.__SCENE_DATA;
+  var spec = data.spec;
+  var routes = {};
+  (spec.routes || []).forEach(function (r) {
+    var seg = [], total = 0;
+    for (var i = 0; i < r.points.length - 1; i++) {
+      var a = r.points[i], b = r.points[i + 1];
+      var len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      seg.push({ a: a, b: b, len: len, from: total }); total += len;
+    }
+    routes[r.id] = { def: r, seg: seg, total: Math.max(total, 0.0001) };
+  });
+  var entities = {};
+  spec.entities.forEach(function (e) { entities[e.id] = e; });
+  /* 实体 → 拆解阶段序号；未列入任何阶段的实体为 -1（整线拆解时才动） */
+  var stageOf = {};
+  (spec.stages || []).forEach(function (st, i) {
+    (st.entities || []).forEach(function (id) { if (stageOf[id] === undefined) stageOf[id] = i; });
+  });
+  SCENE.routes = routes; SCENE.entities = entities; SCENE.stageOf = stageOf;
+  SCENE.motion = {
+    time: 0, playing: true, speed: 1, explode: 0, explodeTarget: 0,
+    stage: 0, stageTarget: 0, single: null, cruise: false, last: 0
+  };
+  SCENE.objects.forEach(function (o) {
+    o.basePos = o.pos.slice(); o.baseRotY = o.rotY || 0; o.baseRotZ = o.rotZ || 0;
+    o._pos = o.pos.slice(); o._rotY = o.rotY || 0;
+  });
+}
+
+function routeSample(route, distance) {
+  var d = ((distance % route.total) + route.total) % route.total;
+  var seg = route.seg[route.seg.length - 1];
+  for (var i = 0; i < route.seg.length; i++) {
+    if (d <= route.seg[i].from + route.seg[i].len) { seg = route.seg[i]; break; }
+  }
+  var t = clamp((d - seg.from) / Math.max(seg.len, 0.0001), 0, 1);
+  return {
+    pos: [seg.a[0] + (seg.b[0] - seg.a[0]) * t,
+          seg.a[1] + (seg.b[1] - seg.a[1]) * t,
+          seg.a[2] + (seg.b[2] - seg.a[2]) * t],
+    yaw: Math.atan2(seg.b[2] - seg.a[2], seg.b[0] - seg.a[0])
+  };
+}
+
+function explosionFor(o) {
+  var e = SCENE.entities[o.entity];
+  if (!e) return 0;
+  var part = o.part || '';
+  if (e.type === 'machine') {
+    if (part === 'cap') return 3.2;
+    if (part === 'screen' || part.indexOf('light') >= 0) return 2.0;
+    if (part.indexOf('vent') >= 0) return 1.5;
+    return 0.9;
+  }
+  if (e.type === 'robot') return part === 'base' ? 0.25 : 2.2;
+  if (e.type === 'building') return part === 'roof' ? 3.6 : 0.22;
+  if (e.type === 'rack') return 1.1;
+  if (e.type === 'tank') return 1.4;
+  return 0.42;
+}
+
+/* 某一物件的分离进度：整线拆解与分段拆解取较大者，单件拆解强制 1。 */
+function detachFactor(o) {
+  var m = SCENE.motion;
+  if (m.single && m.single === o.entity) return 1;
+  var k = m.explode;
+  var st = SCENE.stageOf[o.entity];
+  if (st !== undefined && st >= 0) {
+    var s = clamp(m.stage - st, 0, 1);
+    if (s > k) k = s;
+  }
+  return k;
+}
+
+function updateMotion() {
+  var m = SCENE.motion, mesh = SCENE.cube;
+  if (!m || !mesh || !mesh.off) return;
+  if (Math.abs(m.explode - m.explodeTarget) > 0.0005) {
+    m.explode += (m.explodeTarget - m.explode) * 0.12;
+  } else m.explode = m.explodeTarget;
+  if (Math.abs(m.stage - m.stageTarget) > 0.0008) {
+    m.stage += (m.stageTarget - m.stage) * 0.14;
+  } else m.stage = m.stageTarget;
+  for (var i = 0; i < SCENE.objects.length; i++) {
+    var o = SCENE.objects[i];
+    var x = o.basePos[0], y = o.basePos[1], z = o.basePos[2];
+    var ry = o.baseRotY, rz = o.baseRotZ;
+    var mo = o.motion;
+    if (mo && mo.type === 'route' && SCENE.routes[mo.route]) {
+      var route = SCENE.routes[mo.route], first = route.def.points[0];
+      var sample = routeSample(route, m.time * route.def.speed + (mo.offset || 0) * route.total);
+      x = sample.pos[0] + o.basePos[0] - first[0];
+      y = sample.pos[1] + o.basePos[1] - first[1];
+      z = sample.pos[2] + o.basePos[2] - first[2];
+      ry = o.baseRotY + sample.yaw;
+    } else if (mo && mo.type === 'swing') {
+      var angle = Math.sin(m.time * mo.speed + mo.phase) * mo.amplitude;
+      var dx = x - mo.pivot[0], dy = y - mo.pivot[1];
+      var cs = Math.cos(angle), sn = Math.sin(angle);
+      x = mo.pivot[0] + dx * cs - dy * sn;
+      y = mo.pivot[1] + dx * sn + dy * cs;
+      rz += angle;
+    }
+    var k = detachFactor(o);
+    if (k > 0.0005) {
+      y += explosionFor(o) * k;
+      x += x * 0.055 * k; z += z * 0.055 * k;
+    }
+    o._pos = [x, y, z]; o._rotY = ry;
+    mesh.off[i * 3] = x; mesh.off[i * 3 + 1] = y; mesh.off[i * 3 + 2] = z;
+    mesh.rot[i] = ry; mesh.rotZ[i] = rz;
+    /* 状态灯呼吸：kind 5 是自发光件，用固定相位的正弦调制，冻结时间后依然确定 */
+    if (o.kind === 5 && mesh.col0 && mesh.col) {
+      var pulse = 0.62 + 0.38 * (0.5 + 0.5 * Math.sin(m.time * 1.9 + (i % 17) * 0.37));
+      mesh.col[i * 3] = mesh.col0[i * 3] * pulse;
+      mesh.col[i * 3 + 1] = mesh.col0[i * 3 + 1] * pulse;
+      mesh.col[i * 3 + 2] = mesh.col0[i * 3 + 2] * pulse;
+    }
+  }
+  var gl = SCENE.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf[2]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.off);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf[4]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.rot);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf[7]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.rotZ);
+  if (mesh.col) { gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf[5]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.col); }
+  updateSceneMetrics();
+  updateStageUI();
+}
+
+function motionTick(now) {
+  var m = SCENE.motion;
+  if (!m) return;
+  var dt = m.last ? Math.min((now - m.last) / 1000, 0.08) : 0;
+  m.last = now;
+  if (m.playing) m.time += dt * m.speed;
+  if (m.cruise) { CAM.yaw += dt * 0.10; camUpdate(); }
+  drawScene();
+  requestAnimationFrame(motionTick);
+}
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function () { el.classList.remove('show'); }, 2400);
+}
+
+function setPlaying(on) {
+  if (!SCENE.motion) return false;
+  SCENE.motion.playing = !!on;
+  var b = document.getElementById('motion-play');
+  if (b) b.textContent = SCENE.motion.playing ? '暂停动画' : '继续动画';
+  drawScene(); return SCENE.motion.playing;
+}
+
+function setMotionTime(t) {
+  if (!SCENE.motion || !isFinite(+t)) return false;
+  SCENE.motion.time = Math.max(0, +t); drawScene(); return SCENE.motion.time;
+}
+
+function setExploded(on) {
+  if (!SCENE.motion) return false;
+  SCENE.motion.explodeTarget = on ? 1 : 0;
+  if (on) SCENE.motion.single = null;
+  /* 截图模式不做过渡，避免时间之外的视觉不确定性 */
+  if (window.__forgeParams && window.__forgeParams.shot) SCENE.motion.explode = SCENE.motion.explodeTarget;
+  var label = document.getElementById('act-explode');
+  if (label) label.classList.toggle('on', !!on);
+  var b = document.getElementById('motion-explode');
+  if (b) b.textContent = on ? '复原装配' : '整线拆解';
+  if (on) toast('正在整线拆解 · 全部部件同步分离');
+  updateStageUI(); drawScene(); return true;
+}
+
+/* 语义化分段拆解：n=0 表示完全装配，n=k 表示第 1..k 阶段已分离。 */
+function setStage(n) {
+  var spec = window.__SCENE_DATA.spec;
+  var count = (spec.stages || []).length;
+  if (!count) return false;
+  var v = Math.max(0, Math.min(count, Math.round(+n)));
+  SCENE.motion.stageTarget = v;
+  SCENE.motion.explodeTarget = 0;
+  if (window.__forgeParams && window.__forgeParams.shot) SCENE.motion.stage = v;
+  if (v === 0) toast('装配体已同步 · ASSEMBLY 100%');
+  else {
+    var st = spec.stages[v - 1];
+    toast('正在按「' + spec.stages.slice(0, v).map(function (s) { return s.label; }).join('→') +
+          '」顺序拆解 · 当前 ' + st.label);
+  }
+  updateStageUI(); drawScene(); return v;
+}
+
+function setCruise(on) {
+  if (!SCENE.motion) return false;
+  SCENE.motion.cruise = !!on;
+  var b = document.getElementById('act-cruise');
+  if (b) b.classList.toggle('on', SCENE.motion.cruise);
+  toast(SCENE.motion.cruise ? '自动巡航已启动 · 环绕视角' : '自动巡航已停止');
+  return SCENE.motion.cruise;
+}
+
+function setLabels(on) {
+  on = !!on;
+  /* 与渲染循环共用同一开关：只切 DOM 会被 updateLabels() 每帧重置回来 */
+  if (window.__forgeParams) window.__forgeParams.labelsOn = on;
+  var el = document.getElementById('labels');
+  if (el) el.style.display = on ? '' : 'none';
+  var b = document.getElementById('act-labels');
+  if (b) b.classList.toggle('on', on);
+  toast(on ? '标注已显示' : '悬浮标注已隐藏');
+  return on;
+}
+
+function updateStageUI() {
+  var spec = window.__SCENE_DATA && window.__SCENE_DATA.spec;
+  if (!spec || !spec.stages || !spec.stages.length || !SCENE.motion) return;
+  var count = spec.stages.length;
+  var cur = Math.round(SCENE.motion.stage);
+  var prog = document.getElementById('proto-progress');
+  if (prog) prog.textContent = 'STAGE ' + String(cur).padStart(2, '0') + '/' + String(count).padStart(2, '0');
+  var wrap = document.getElementById('proto-stages');
+  if (!wrap) return;
+  var btns = wrap.querySelectorAll('button');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle('done', i < cur);
+    btns[i].classList.toggle('on', i === cur - 1);
+  }
+}
+
+function entityById(id) { return SCENE.entities && SCENE.entities[id] ? SCENE.entities[id] : null; }
+
+function focusEntity(id) {
+  var e = entityById(id); if (!e) return false;
+  CAM.target = [e.at[0], e.at[1] + e.size[1] * 0.48, e.at[2]];
+  CAM.dist = clamp(Math.max(e.size[0], e.size[1], e.size[2]) * 3.0, 9, 90);
+  camUpdate(); drawScene(); return true;
+}
+
+function kvRows(host, rows) {
+  host.innerHTML = '';
+  (rows || []).forEach(function (r) {
+    var row = document.createElement('div'), k = document.createElement('span'), v = document.createElement('b');
+    row.className = 'metric-row'; k.textContent = r.k; v.textContent = String(r.v);
+    row.appendChild(k); row.appendChild(v); host.appendChild(row);
+  });
+}
+
+function metricRows(obj) {
+  return Object.keys(obj || {}).map(function (k) { return { k: k, v: obj[k] }; });
+}
+
+function stageIndexOf(entityId) {
+  var st = SCENE.stageOf && SCENE.stageOf[entityId];
+  return st === undefined ? -1 : st;
+}
+
+function selectEntity(id, focus) {
+  var e = entityById(id);
+  SCENE.selected = e ? id : null;
+  var panel = document.getElementById('inspector');
+  if (panel) panel.classList.toggle('show', !!e);
+  var buttons = document.querySelectorAll('[data-entity]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].classList.toggle('on', buttons[i].getAttribute('data-entity') === id);
+  }
+  if (e && panel) {
+    var spec = window.__SCENE_DATA.spec;
+    var d = (spec.dossier && spec.dossier[id]) || {};
+    var st = stageIndexOf(id);
+    var code = d.code || String(id).toUpperCase();
+    var qty = d.qty ? 'QTY ' + String(d.qty).padStart(2, '0') : '';
+    var step = d.step || (st >= 0 ? 'STEP B' + (st + 1) : '');
+    document.getElementById('inspector-eyebrow').textContent =
+      (d.category || e.type).toUpperCase() + ' · COMPONENT FILE';
+    document.getElementById('inspector-code').textContent = code;
+    document.getElementById('inspector-qty').textContent = qty;
+    document.getElementById('inspector-step').textContent = step;
+    document.getElementById('inspector-name').textContent = d.cn || e.name;
+    document.getElementById('inspector-en').textContent = d.en || '';
+    document.getElementById('inspector-type').textContent =
+      (d.category || e.type) + ' · ' + e.id;
+    var status = document.getElementById('inspector-status');
+    status.textContent = STATUS_CN[e.status] || e.status;
+    status.className = 'status ' + e.status;
+    document.getElementById('inspector-desc').textContent =
+      d.summary || e.description || '该实体由场景 JSON 生成。';
+
+    var ratings = d.ratings && d.ratings.length ? d.ratings : metricRows(e.metrics);
+    var rWrap = document.getElementById('inspector-ratings-wrap');
+    document.getElementById('ratings-label').textContent =
+      d.ratings && d.ratings.length ? 'KEY RATINGS / 核心参数' : 'RUNTIME METRICS / 运行指标';
+    kvRows(document.getElementById('inspector-metrics'), ratings);
+    rWrap.classList.toggle('empty', !ratings.length);
+
+    var sWrap = document.getElementById('inspector-specs-wrap');
+    kvRows(document.getElementById('inspector-specs'), d.specs || []);
+    sWrap.classList.toggle('empty', !(d.specs && d.specs.length));
+
+    var acts = document.getElementById('inspector-actions');
+    acts.classList.toggle('show', true);
+    document.getElementById('act-detach').textContent =
+      SCENE.motion.single === id ? '复位该部件' : '单独拆解';
+    document.getElementById('inspector-hint').classList.toggle('show', st >= 0);
+    document.getElementById('inspector-hint').textContent = st >= 0
+      ? '该部件属于第 ' + (st + 1) + ' 阶段「' + (spec.stages[st] || {}).label + '」，单击 3D 部件可推进拆解序列。'
+      : '';
+  }
+  if (e && focus) focusEntity(id); else drawScene();
+  return e ? id : null;
+}
+
+function detachEntity(id) {
+  if (!SCENE.motion) return false;
+  SCENE.motion.single = (SCENE.motion.single === id) ? null : id;
+  toast(SCENE.motion.single ? '部件已分离 · 视角已聚焦' : '部件已复位 · 装配状态恢复');
+  if (SCENE.motion.single) focusEntity(id); else drawScene();
+  selectEntity(id, false);
+  return true;
+}
+
+/* CPU 射线拾取：实体仍使用箱体，无需 GPU pick pass，也不会增加 draw call。 */
+function pickEntity(clientX, clientY) {
+  if (!window.__SCENE_DATA) return null;
+  var rect = SCENE.canvas.getBoundingClientRect();
+  var nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  var ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+  var tan = Math.tan(CAM.fov * Math.PI / 360), aspect = rect.width / Math.max(rect.height, 1);
+  var dir = vnorm(vadd(CAM.fwd, vadd(vmul(CAM.right, nx * aspect * tan), vmul(CAM.up, ny * tan))));
+  var best = null, bestT = 1e9;
+  SCENE.objects.forEach(function (o) {
+    if (!entityById(o.entity)) return;
+    var p = o._pos || o.pos, a = -(o._rotY || o.rotY || 0);
+    var cs = Math.cos(a), sn = Math.sin(a);
+    var ox = CAM.eye[0] - p[0], oz = CAM.eye[2] - p[2];
+    var ro = [ox * cs - oz * sn, CAM.eye[1] - p[1], ox * sn + oz * cs];
+    var rd = [dir[0] * cs - dir[2] * sn, dir[1], dir[0] * sn + dir[2] * cs];
+    var lo = -1e9, hi = 1e9;
+    for (var k = 0; k < 3; k++) {
+      var half = o.size[k] * 0.5;
+      if (Math.abs(rd[k]) < 1e-7) { if (ro[k] < -half || ro[k] > half) return; }
+      else {
+        var t1 = (-half - ro[k]) / rd[k], t2 = (half - ro[k]) / rd[k];
+        if (t1 > t2) { var tmp = t1; t1 = t2; t2 = tmp; }
+        lo = Math.max(lo, t1); hi = Math.min(hi, t2); if (lo > hi) return;
+      }
+    }
+    var t = lo >= 0 ? lo : hi;
+    if (t > 0 && t < bestT) { bestT = t; best = o.entity; }
+  });
+  return best;
+}
+
+function entityScreen(id) {
+  var e = entityById(id); if (!e) return null;
+  var rect = SCENE.canvas.getBoundingClientRect();
+  var proj = m4perspective(CAM.fov * Math.PI / 180, rect.width / Math.max(rect.height, 1), 0.35, 900);
+  var view = m4lookAt(CAM.eye, CAM.target, [0, 1, 0]);
+  var clip = projectPoint(m4mul(proj, view), [e.at[0], e.at[1] + e.size[1] * 0.55, e.at[2]]);
+  if (clip[3] <= 0) return null;
+  return { x: rect.left + (clip[0] / clip[3] * 0.5 + 0.5) * rect.width,
+           y: rect.top + (0.5 - clip[1] / clip[3] * 0.5) * rect.height };
+}
+
+function updateSceneMetrics() {
+  var data = window.__SCENE_DATA;
+  if (!data || !SCENE.motion) return;
+  (data.spec.metrics || []).forEach(function (metric) {
+    var el = document.querySelector('[data-metric="' + metric.id + '"]'); if (!el) return;
+    var value = metric.value;
+    if (metric.rate) value += SCENE.motion.time * metric.rate;
+    if (metric.wave) value += Math.sin(SCENE.motion.time * (metric.frequency || 0.2)) * metric.wave;
+    var digits = metric.decimals === undefined ? 0 : metric.decimals;
+    el.textContent = Number(value).toFixed(digits) + (metric.unit || '');
+  });
+}
+
+function buildSpecStrip(spec) {
+  var host = document.getElementById('spec-strip');
+  if (!host || !(spec.specs || []).length) return;
+  spec.specs.forEach(function (s) {
+    var el = document.createElement('span'), b = document.createElement('b');
+    el.className = 'spec'; el.textContent = s.label; b.textContent = s.value;
+    el.appendChild(b); host.appendChild(el);
+  });
+}
+
+function buildNav(spec) {
+  var nav = document.getElementById('scene-nav');
+  if (!nav) return;
+  if ((spec.bom || []).length) {
+    spec.bom.forEach(function (g) {
+      var head = document.createElement('div');
+      head.className = 'nav-group';
+      head.textContent = g.group;
+      if (g.en) {
+        var em = document.createElement('em'); em.textContent = g.en; head.appendChild(em);
+      }
+      nav.appendChild(head);
+      (g.items || []).forEach(function (it) {
+        var e = it.entity ? entityById(it.entity) : null;
+        var b = document.createElement('button');
+        b.setAttribute('data-entity', it.entity || '');
+        b.title = [it.code, it.name || (e && e.name), it.spec].filter(Boolean).join(' · ');
+        if (it.code) {
+          var code = document.createElement('span'); code.className = 'code'; code.textContent = it.code;
+          b.appendChild(code);
+        }
+        b.appendChild(document.createTextNode(it.name || (e && e.name) || '—'));
+        var st = it.status || (e && e.status);
+        if (st) {
+          var dot = document.createElement('i'); dot.className = 'dot ' + st;
+          dot.title = STATUS_CN[st] || st; b.appendChild(dot);
+        }
+        b.onclick = function () { if (it.entity) selectEntity(it.entity, true); };
+        nav.appendChild(b);
+      });
+    });
+    return;
+  }
+  spec.entities.forEach(function (e) {
+    if (['conveyor', 'pipe', 'gate', 'box', 'container', 'light_mast', 'solar_panel'].indexOf(e.type) >= 0) return;
+    var b = document.createElement('button'); b.textContent = e.name; b.setAttribute('data-entity', e.id);
+    b.onclick = function () { selectEntity(e.id, true); }; nav.appendChild(b);
+  });
+}
+
+function buildZoneMap(spec) {
+  var host = document.getElementById('zone-map');
+  if (!host || !(spec.zones || []).length) return;
+  spec.zones.forEach(function (z) {
+    var row = document.createElement('div'), name = document.createElement('span'), note = document.createElement('i');
+    row.className = 'zone'; name.textContent = z.name; note.textContent = z.note || '';
+    row.appendChild(name); row.appendChild(note); host.appendChild(row);
+  });
+}
+
+function buildStages(spec) {
+  var host = document.getElementById('proto-stages');
+  if (!host) return;
+  var stages = spec.stages || [];
+  if (!stages.length) {
+    var p = document.getElementById('protocol');
+    if (p) p.style.display = 'none';
+    return;
+  }
+  var count = document.getElementById('proto-count');
+  if (count) count.textContent = stages.length + '-STEP DISASSEMBLY PROTOCOL';
+  stages.forEach(function (st, i) {
+    var b = document.createElement('button');
+    b.textContent = st.label;
+    if (st.en) {
+      var small = document.createElement('small'); small.textContent = st.en; b.appendChild(small);
+    }
+    b.title = st.note || '';
+    b.onclick = function () { setStage(SCENE.motion.stageTarget === i + 1 ? i : i + 1); };
+    host.appendChild(b);
+  });
+  updateStageUI();
+}
+
+function buildSceneUI() {
+  var data = window.__SCENE_DATA; if (!data) return;
+  document.body.classList.add('has-scene');
+  var spec = data.spec;
+  var metrics = document.getElementById('metrics');
+  (spec.metrics || []).forEach(function (m) {
+    var card = document.createElement('div'), label = document.createElement('span'), value = document.createElement('b');
+    card.className = 'metric-card'; label.textContent = m.label || m.id;
+    value.setAttribute('data-metric', m.id); card.appendChild(label); card.appendChild(value); metrics.appendChild(card);
+  });
+  buildSpecStrip(spec);
+  buildNav(spec);
+  buildZoneMap(spec);
+  buildStages(spec);
+
+  document.getElementById('motion-play').onclick = function () { setPlaying(!SCENE.motion.playing); };
+  document.getElementById('motion-explode').onclick = function () { setExploded(!SCENE.motion.explodeTarget); };
+  document.getElementById('motion-reset').onclick = function () {
+    SCENE.motion.single = null; SCENE.motion.stageTarget = 0; SCENE.motion.stage = 0;
+    setExploded(false); setCruise(false); selectEntity(null, false); applyPreset('overview');
+    toast('场景已复位 · 恢复完整装配状态'); drawScene();
+  };
+  document.getElementById('inspector-close').onclick = function () { selectEntity(null, false); };
+  document.getElementById('act-focus').onclick = function () {
+    if (SCENE.selected) focusEntity(SCENE.selected);
+  };
+  document.getElementById('act-detach').onclick = function () {
+    if (SCENE.selected) detachEntity(SCENE.selected);
+  };
+  document.getElementById('act-explode').onclick = function () { setExploded(!SCENE.motion.explodeTarget); };
+  document.getElementById('act-reset').onclick = function () { document.getElementById('motion-reset').click(); };
+  document.getElementById('act-labels').onclick = function () {
+    setLabels(document.getElementById('labels').style.display === 'none');
+  };
+  document.getElementById('act-cruise').onclick = function () { setCruise(!SCENE.motion.cruise); };
+  updateSceneMetrics();
+}
+
+/* ==== 40-app.js ==== */
+/* ---------------------------------------------------------------
+ * 40-app.js — 参数入口、预设、画质档、交互与启动
+ * URL 参数白名单见 references/04-运行时API.md
+ * ------------------------------------------------------------- */
+
+var QUALITY_TIERS = {
+  low: { msaa: 0, shadowSize: 512, dprCap: 1.0 },
+  medium: { msaa: 2, shadowSize: 1024, dprCap: 1.25 },
+  high: { msaa: 4, shadowSize: 2048, dprCap: 1.5 },
+  ultra: { msaa: 4, shadowSize: 2048, dprCap: 2.0 }
+};
+
+var DEFAULT_SKY = {
+  zenith: [0.055, 0.085, 0.135],
+  horizon: [0.95, 0.55, 0.28],
+  horizonAway: [0.16, 0.22, 0.30]
+};
+
+function parseParams() {
+  var q = new URLSearchParams(location.search);
+  var get = function (k) { return q.has(k) ? q.get(k) : null; };
+  var num = function (k, d) { var v = get(k); return (v !== null && v !== '' && isFinite(+v)) ? +v : d; };
+  var vec = function (k, d) {
+    var v = get(k);
+    if (!v) return d;
+    var a = v.split(',').map(Number);
+    return (a.length === 3 && a.every(function (x) { return isFinite(x); })) ? a : d;
+  };
+  return { get: get, num: num, vec: vec };
+}
+
+function applyPreset(id, opts) {
+  opts = opts || {};
+  var list = window.__PRESETS || [];
+  var pr = null;
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) pr = list[i];
+  if (!pr) { window.__forgeErrors.push('unknown preset: ' + id); return false; }
+  var P = window.__forgeParams;
+  P.preset = pr.id;
+  P.sun = {
+    dir: (pr.sun && pr.sun.dir ? pr.sun.dir : [0.62, 0.34, -0.71]).slice(),
+    color: (pr.sun && pr.sun.color ? pr.sun.color : [1.0, 0.78, 0.55]).slice(),
+    intensity: (pr.sun && pr.sun.intensity !== undefined ? pr.sun.intensity : 3.4)
+  };
+  P.sky = {
+    zenith: (pr.sky && pr.sky.zenith ? pr.sky.zenith : DEFAULT_SKY.zenith).slice(),
+    horizon: (pr.sky && pr.sky.horizon ? pr.sky.horizon : DEFAULT_SKY.horizon).slice(),
+    horizonAway: (pr.sky && pr.sky.horizonAway ? pr.sky.horizonAway : DEFAULT_SKY.horizonAway).slice()
+  };
+  P.exposure = pr.exposure !== undefined ? pr.exposure : 1.0;
+  P.wet = pr.wet !== undefined ? pr.wet : 0.0;
+  P.fogDensity = pr.fogDensity !== undefined ? pr.fogDensity : 0.0036;
+  P.ambient = pr.ambient !== undefined ? pr.ambient : 1.0;
+  P.labelsOn = pr.labels !== undefined ? !!pr.labels.length : false;
+  P.labels = (pr.labels || []).slice();
+  if (pr.camera) camFromPreset(pr.camera);
+  if (!opts.silent) refreshHudButtons();
+  return true;
+}
+
+/* ---- 交互：轨道相机 ---- */
+function bindInput(canvas) {
+  var down = false, lx = 0, ly = 0, moved = 0;
+  canvas.addEventListener('pointerdown', function (e) {
+    down = true; lx = e.clientX; ly = e.clientY; moved = 0;
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointerup', function (e) {
+    down = false;
+    if (moved < 5 && window.__SCENE_DATA) {
+      var id = pickEntity(e.clientX, e.clientY);
+      if (id) {
+        selectEntity(id, true);
+        /* 点选属于下一阶段的实体时，顺带推进拆解阶段（参照页的“按序拆解”手感） */
+        if (SCENE.stageOf && SCENE.stageOf[id] !== undefined && SCENE.stageOf[id] >= 0) {
+          var need = SCENE.stageOf[id] + 1;
+          if (need > SCENE.motion.stageTarget) setStage(need);
+        }
+      }
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!down) return;
+    var dx = e.clientX - lx, dy = e.clientY - ly;
+    moved += Math.abs(dx) + Math.abs(dy);
+    lx = e.clientX; ly = e.clientY;
+    CAM.yaw -= dx * 0.0045;
+    CAM.pitch = clamp(CAM.pitch + dy * 0.0035, -0.12, 1.35);
+    drawScene();
+  });
+  /* P 键：开/关后处理（不用改 URL 就能对照） */
+  window.addEventListener('keydown', function (e) {
+    if (!window.__SCENE_DATA) return;
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!SCENE.motion.playing); return; }
+    var k = (e.key || '').toLowerCase();
+    if (k === 'e') { setExploded(!SCENE.motion.explodeTarget); return; }
+    if (k === 'l') { setLabels(document.getElementById('labels').style.display === 'none'); return; }
+    if (k === 'f') { setStage((window.__SCENE_DATA.spec.stages || []).length); return; }
+    if (k === 'r') { var rb = document.getElementById('motion-reset'); if (rb) rb.click(); return; }
+    if (k === 'c') { setCruise(!SCENE.motion.cruise); return; }
+    if (k !== 'p') return;
+    var P = window.__forgeParams;
+    if (!P.postSave) P.postSave = { bloom: 0.85, vignette: 0.55, grain: 0.03, dither: 0.004 };
+    if (P.postOn) {
+      P.postSave = { bloom: P.bloom, vignette: P.vignette, grain: P.grain, dither: P.dither };
+      P.bloom = 0; P.vignette = 0; P.grain = 0; P.dither = 0; P.postOn = false;
+    } else {
+      P.bloom = P.postSave.bloom; P.vignette = P.postSave.vignette;
+      P.grain = P.postSave.grain; P.dither = P.postSave.dither; P.postOn = true;
+    }
+    drawScene();
+    var h = document.getElementById('post-hint');
+    if (h) h.textContent = '后处理：' + (P.postOn ? '开' : '关');
+  });
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    CAM.dist = clamp(CAM.dist * (1 + Math.sign(e.deltaY) * 0.08), 6, 220);
+    drawScene();
+  }, { passive: false });
+}
+
+function refreshHudButtons() {
+  var host = document.getElementById('hud-presets');
+  if (!host) return;
+  var list = window.__PRESETS || [];
+  if (host.childElementCount !== list.length) {
+    host.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      (function (id) {
+        var b = document.createElement('button');
+        b.textContent = (window.__PRESETS[i].label || id);
+        b.onclick = function () { applyPreset(id); drawScene(); };
+        b.setAttribute('data-preset', id);
+        host.appendChild(b);
+      })(list[i].id);
+    }
+  }
+  var cur = window.__forgeParams.preset;
+  for (var j = 0; j < host.childNodes.length; j++) {
+    host.childNodes[j].className = host.childNodes[j].getAttribute('data-preset') === cur ? 'on' : '';
+  }
+}
+
+function boot() {
+  var t0 = performance.now();
+  var q = parseParams();
+  var canvas = document.getElementById('gl');
+  var tierName = q.get('q') || 'high';
+  var tier = QUALITY_TIERS[tierName] || QUALITY_TIERS.high;
+
+  window.__forgeParams = {
+    preset: null, seed: q.num('seed', 4207), wet: 0, exposure: 1,
+    fogDensity: 0.0036, ambient: 1.0, labelsOn: false, labels: [],
+    sun: { dir: [0.62, 0.34, -0.71], color: [1.0, 0.78, 0.55], intensity: 3.4 },
+    sky: { zenith: DEFAULT_SKY.zenith.slice(), horizon: DEFAULT_SKY.horizon.slice(), horizonAway: DEFAULT_SKY.horizonAway.slice() },
+    tier: tierName, shot: q.get('shot') !== null, bench: q.get('bench') !== null,
+    debug: q.get('debug') === '1', noShadow: q.get('noshadow') === '1',
+    /* 后处理默认值：泛光 / 暗角 / 颗粒 / 抖动，URL 可覆盖 */
+    bloom: 0.85, bloomThreshold: 0.68, bloomRadius: 1.4,
+    vignette: 0.55, grain: 0.030, dither: 0.004
+  };
+  window.__frames = 0;
+  window.__ready = false;
+  window.__fatal = null;
+
+  if (q.get('ui') === '0' || q.get('shot') !== null) document.body.classList.add('no-ui');
+
+  try {
+    initGL(canvas, tier);
+  } catch (e) {
+    window.__fatal = String(e && e.message || e);
+    window.__forgeErrors.push(window.__fatal);
+    var bm = document.getElementById('boot-msg');
+    if (bm) bm.textContent = '渲染器初始化失败：' + window.__fatal;
+    return;
+  }
+  resize();
+  window.addEventListener('resize', function () { resize(); drawScene(); });
+
+  /* 预设：URL 指定 → 默认第一条 */
+  var list = window.__PRESETS || [];
+  var want = q.get('preset');
+  if (!want || !applyPreset(want, { silent: true })) {
+    if (list.length) applyPreset(list[0].id, { silent: true });
+  }
+  /* URL 覆盖（预设之上的临时覆盖） */
+  var P = window.__forgeParams;
+  if (q.get('wet') !== null) P.wet = clamp(q.num('wet', P.wet), 0, 1);
+  if (q.get('exposure') !== null) P.exposure = q.num('exposure', P.exposure);
+  if (q.get('bloom') !== null) P.bloom = clamp(q.num('bloom', P.bloom), 0, 4);
+  if (q.get('bloomth') !== null) P.bloomThreshold = clamp(q.num('bloomth', P.bloomThreshold), 0, 2);
+  if (q.get('bloomr') !== null) P.bloomRadius = clamp(q.num('bloomr', P.bloomRadius), 0.2, 6);
+  if (q.get('vignette') !== null) P.vignette = clamp(q.num('vignette', P.vignette), 0, 1.5);
+  if (q.get('grain') !== null) P.grain = clamp(q.num('grain', P.grain), 0, 0.2);
+  if (q.get('dither') !== null) P.dither = clamp(q.num('dither', P.dither), 0, 0.05);
+  /* ?post=0 一次关掉全部后处理；按 P 键可在页面里切换 */
+  P.postOn = q.get('post') !== '0';
+  if (!P.postOn) { P.bloom = 0; P.vignette = 0; P.grain = 0; P.dither = 0; }
+  var sd = q.vec('sun', null);
+  if (sd) P.sun.dir = sd;
+  var sc = q.vec('suncol', null);
+  if (sc) P.sun.color = sc;
+  if (q.get('sunI') !== null) P.sun.intensity = q.num('sunI', P.sun.intensity);
+  var camq = q.get('cam');
+  if (camq) {
+    var a = camq.split(',').map(Number);
+    if (a.length >= 3 && a.every(isFinite)) {
+      camFromPreset({
+        eye: [a[0], a[1], a[2]],
+        target: a.length >= 6 ? [a[3], a[4], a[5]] : [0, 1.5, 0],
+        fov: a.length >= 7 ? a[6] : undefined
+      });
+    }
+  }
+  if (q.get('fov') !== null) { CAM.fov = clamp(q.num('fov', CAM.fov), 18, 100); camUpdate(); }
+  if (q.get('labels') === '0') { P.labelsOn = false; }
+  if (q.get('labels') === '1') { P.labelsOn = true; }
+
+  if (window.__SCENE_DATA) {
+    buildSceneUI();
+    SCENE.motion.playing = q.get('play') !== '0' && !P.shot;
+    SCENE.motion.time = Math.max(0, q.num('time', 0));
+    SCENE.motion.speed = clamp(q.num('speed', 1), 0.05, 20);
+    if (q.get('explode') === '1') setExploded(true);
+    if (q.get('stage') !== null) setStage(q.num('stage', 0));
+    if (q.get('cruise') === '1') setCruise(true);
+    if (P.labelsOn) setLabels(true);
+    if (q.get('select')) selectEntity(q.get('select'), true);
+    if (q.get('single') && entityById(q.get('single'))) detachEntity(q.get('single'));
+  }
+
+  bindInput(canvas);
+  drawScene();
+  refreshHudButtons();
+
+  var boot = document.getElementById('boot');
+  if (boot) boot.classList.add('done');
+  window.__bootMs = Math.round(performance.now() - t0);
+  window.__ready = true;
+
+  if (window.__SCENE_DATA && !P.shot && !P.bench) requestAnimationFrame(motionTick);
+  if (P.bench) runBench();
+}
+
+/* bench：连续绘制测帧时间（供 G4 使用；预热后取 p99） */
+function runBench() {
+  var frames = [], n = 0;
+  function step() {
+    var t = performance.now();
+    drawScene();
+    frames.push(performance.now() - t);
+    n++;
+    if (n < 240) requestAnimationFrame(step);
+    else {
+      var warm = frames.slice(60).sort(function (a, b) { return a - b; });
+      window.__bench = {
+        n: warm.length,
+        avg: +(warm.reduce(function (a, b) { return a + b; }, 0) / warm.length).toFixed(2),
+        p99: +warm[Math.floor(warm.length * 0.99)].toFixed(2),
+        median: +warm[Math.floor(warm.length * 0.5)].toFixed(2)
+      };
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+/* 对外 API（预设执行器与门禁都走它） */
+window.__forgePost = function (o) {
+  var P = window.__forgeParams;
+  ['bloom', 'bloomThreshold', 'bloomRadius', 'vignette', 'grain', 'dither'].forEach(function (k) {
+    if (o && o[k] !== undefined) P[k] = +o[k];
+  });
+  if (window.__SCENE && window.__SCENE.gl) drawScene();
+  return { bloom: P.bloom, bloomThreshold: P.bloomThreshold, bloomRadius: P.bloomRadius,
+           vignette: P.vignette, grain: P.grain, dither: P.dither };
+};
+window.__forge = {
+  presets: function () { return (window.__PRESETS || []).map(function (p) { return p.id; }); },
+  setPreset: function (id) { var ok = applyPreset(id); if (ok) drawScene(); return ok; },
+  setParam: function (k, v) {
+    var P = window.__forgeParams;
+    if (k === 'wet' || k === 'exposure' || k === 'fogDensity') { P[k] = v; }
+    else if (k === 'sunDir') { P.sun.dir = v; }
+    else { window.__forgeErrors.push('unknown param: ' + k); return false; }
+    drawScene(); return true;
+  },
+  setCamera: function (c) { camFromPreset(c); drawScene(); return true; },
+  labels: function (on) { window.__forgeParams.labelsOn = !!on; drawScene(); return true; },
+  stats: function () { return window.__stats || null; },
+  errors: function () { return window.__forgeErrors.slice(); },
+  redraw: function () { drawScene(); return window.__stats; },
+  entities: function () { return window.__SCENE_DATA ? window.__SCENE_DATA.spec.entities.map(function (e) { return e.id; }) : []; },
+  select: function (id, focus) { return selectEntity(id, focus !== false); },
+  play: function (on) { return setPlaying(on); },
+  time: function (t) { return setMotionTime(t); },
+  explode: function (on) { return setExploded(on); },
+  pick: function (x, y) { return pickEntity(x, y); },
+  entityScreen: function (id) { return entityScreen(id); },
+  focus: function (id) { return focusEntity(id); },
+  stage: function (n) { return setStage(n); },
+  cruise: function (on) { return setCruise(on); },
+  label: function (on) { return setLabels(on); },
+  detach: function (id) { return detachEntity(id); },
+  meta: function () {
+    if (!window.__SCENE_DATA) return null;
+    var s = window.__SCENE_DATA.spec;
+    return { specs: s.specs || [], bom: s.bom || [], zones: s.zones || [],
+             stages: s.stages || [], dossier: s.dossier || {} };
+  }
+};
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+
+</script>
+</body>
+</html>

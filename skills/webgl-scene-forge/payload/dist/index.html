@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>一句话生成 3D 场景 — webgl-scene-forge 技能</title>
+<style>
+*{box-sizing:border-box}html{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif}body{margin:0;background:#0b0f16;color:#e8eef6}header{padding:48px 24px;text-align:center;background:linear-gradient(180deg,#121a26,#0b0f16);border-bottom:1px solid #1e2a3a}h1{margin:0;font-size:26px}header p{color:#9fb0c6;margin-top:8px}
+main{max-width:900px;margin:36px auto;padding:0 20px}section{margin-bottom:44px}h2{font-size:18px;margin-bottom:16px;color:#cfdce9}.card{display:flex;gap:20px;align-items:center;margin-bottom:20px;padding:20px;border:1px solid #1e2a3a;border-radius:12px;background:#101621}.card img{flex:0 0 240px;width:240px;height:135px;object-fit:cover;border-radius:8px;border:1px solid #1e2a3a;background:#0a0e16}.card div{flex:1}.card h3{margin:0 0 6px;font-size:17px;color:#fff}.card p{margin:0 0 10px;color:#adb6c7;font-size:14px}.card a{color:#7cc4ff;text-decoration:none;font-weight:600;font-size:15px}.card a:hover{text-decoration:underline}.tag{display:inline-block;margin-top:8px;padding:4px 8px;border:1px solid #374a5f;border-radius:6px;font-size:12px;color:#9fb0c6}
+pre{background:#0e141e;border:1px solid #1e2a3a;border-radius:8px;padding:14px;font-size:13px;line-height:1.5;overflow:auto}code{color:#9fffe1}footer{color:#6b7a8e;font-size:13px;padding:32px 24px;text-align:center;border-top:1px solid #1e2a3a}
+</style><header><h1>webgl-scene-forge · 一句话生成可交互 3D 场景</h1><p>双击即打开的单文件 HTML，无需服务器、无外网依赖、无贴图或第三方库。适合工厂产线、仓储、港区、能源设备的三维可视化演示。</p></header>
+<main>
+<section><h2>产品演示</h2>
+<div class="card"><img src="../assets/screenshots/photo-overview.png" alt="光伏产线"><div><h3>光伏组件无人自动化制造车间</h3><p>串焊→排版铺层→真空层压→EL检测→自动装框，机械臂+AGV+输送线动画，整线拆解视图，点击设备查看档案。</p><a href="photovoltaic.html">打开演示</a> <span class="tag">dist/photovoltaic.html</span></div></div>
+<div class="card"><img src="../assets/screenshots/switchgear-overview.png" alt="开关柜"><div><h3>GGD 低压固定式开关柜拆解</h3><p>同一套场景 schema 的第二个题材，六阶段语义化拆解 + 左清单/右档案，证明“一句话生成”不限单一题材。</p><a href="switchgear.html">打开演示</a> <span class="tag">dist/switchgear.html</span></div></div>
+<div class="card"><img src="../assets/screenshots/photo-exploded.png" alt="拆解视图"><div><h3>港区/渲染预设页（回归样例）</h3><p>12 套光影预设与码头场景，用于确认渲染质量与轻量回归。</p><a href="demo-berth.html">打开演示</a> <span class="tag">dist/demo-berth.html</span></div></div>
+</section>
+<section><h2>给同事的快速开始</h2>
+<pre>cd webgl-scene-forge-skill
+# 核验（可选，需要 Python + Playwright）
+python3 scripts/scene_spec.py selftest
+python3 scripts/build.py --spec examples/photovoltaic.scene.json
+# 直接使用：双击 dist/*.html 即可在浏览器打开</pre>
+<p>每个产物都是单文件，可直接发给同事或通过群聊/邮件分享。</p>
+</section>
+<section><h2>技能说明</h2><p>宿主模型把一句话整理成受校验的场景 JSON，确定性装配器生成 HTML；支持语义化分阶段拆解、L/F/R 快捷键、顶栏规格条、左 BOM 清单与右元件档案。完整说明见 <code>SKILL.md</code> 与 <code>references/06-场景Schema.md</code>。</p>
+</section>
+</main>
+<footer>webgl-scene-forge 技能包 · 离线可用 · 建议在 Chrome/Edge 上打开</footer></html>

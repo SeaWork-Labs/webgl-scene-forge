@@ -1,0 +1,1458 @@
+{
+ "schema": "webgl-scene-forge/v1",
+ "title": "GGD 低压固定式开关柜",
+ "subtitle": "LOW-VOLTAGE FIXED SWITCHGEAR · DIGITAL TWIN",
+ "request": "生成一个 GGD 低压配电柜的数字样机拆解页，按柜门、仪表面板、分支元件、主开关、母线排、柜体框架六段拆解，可点选元件看参数。",
+ "seed": 70311,
+ "groundSize": 24,
+ "environment": {
+  "sun": {
+   "dir": [
+    0.34,
+    0.82,
+    0.45
+   ],
+   "color": [
+    0.86,
+    0.92,
+    1.0
+   ],
+   "intensity": 2.4
+  },
+  "sky": {
+   "zenith": [
+    0.03,
+    0.05,
+    0.085
+   ],
+   "horizon": [
+    0.12,
+    0.17,
+    0.22
+   ],
+   "horizonAway": [
+    0.05,
+    0.08,
+    0.12
+   ]
+  },
+  "exposure": 1.06,
+  "wet": 0.0,
+  "fogDensity": 0.0012,
+  "ambient": 1.7
+ },
+ "camera": {
+  "eye": [
+   3.4,
+   2.6,
+   4.4
+  ],
+  "target": [
+   0,
+   1.15,
+   0
+  ],
+  "fov": 40
+ },
+ "metrics": [
+  {
+   "id": "voltage",
+   "label": "母线电压",
+   "value": 400,
+   "unit": "V",
+   "decimals": 0,
+   "wave": 1.2,
+   "frequency": 0.4
+  },
+  {
+   "id": "current",
+   "label": "主回路电流",
+   "value": 1132,
+   "unit": "A",
+   "decimals": 0,
+   "wave": 18,
+   "frequency": 0.3
+  },
+  {
+   "id": "temp",
+   "label": "柜内温度",
+   "value": 38.6,
+   "unit": "°C",
+   "decimals": 1,
+   "wave": 0.5,
+   "frequency": 0.2
+  },
+  {
+   "id": "power",
+   "label": "有功功率",
+   "value": 742,
+   "unit": "kW",
+   "decimals": 0,
+   "wave": 9,
+   "frequency": 0.35
+  }
+ ],
+ "specs": [
+  {
+   "label": "额定电压",
+   "value": "AC 400 V / 50 Hz"
+  },
+  {
+   "label": "额定电流",
+   "value": "1600 A · 3P+N+PE"
+  },
+  {
+   "label": "防护等级",
+   "value": "IP31"
+  },
+  {
+   "label": "短路分断",
+   "value": "Icu 65 kA"
+  },
+  {
+   "label": "运行状态",
+   "value": "LIVE 演示"
+  }
+ ],
+ "bom": [
+  {
+   "group": "柜体结构",
+   "en": "ENCLOSURE",
+   "items": [
+    {
+     "code": "CB-00",
+     "name": "柜体底座",
+     "en": "PLINTH",
+     "spec": "2.34 × 1.02 m",
+     "entity": "base-plinth",
+     "status": "idle"
+    },
+    {
+     "code": "CB-01",
+     "name": "柜体框架",
+     "en": "CABINET FRAME",
+     "spec": "2200 × 800 × 600",
+     "entity": "cabinet-frame",
+     "status": "idle"
+    },
+    {
+     "code": "CB-02",
+     "name": "左柜门",
+     "en": "DOOR L",
+     "spec": "单开 · 带观察窗",
+     "entity": "door-left",
+     "status": "idle"
+    },
+    {
+     "code": "CB-03",
+     "name": "右柜门",
+     "en": "DOOR R",
+     "spec": "单开 · 带门锁",
+     "entity": "door-right",
+     "status": "idle"
+    }
+   ]
+  },
+  {
+   "group": "主回路元件",
+   "en": "MAIN CIRCUIT",
+   "items": [
+    {
+     "code": "QF01",
+     "name": "主开关（框架断路器）",
+     "en": "MAIN BREAKER",
+     "spec": "1600 A · 3P",
+     "entity": "main-breaker",
+     "status": "running"
+    },
+    {
+     "code": "BUS-A",
+     "name": "A 相母线排",
+     "en": "BUSBAR A",
+     "spec": "TMY 80 × 10",
+     "entity": "busbar-a",
+     "status": "running"
+    },
+    {
+     "code": "BUS-B",
+     "name": "B 相母线排",
+     "en": "BUSBAR B",
+     "spec": "TMY 80 × 10",
+     "entity": "busbar-b",
+     "status": "running"
+    },
+    {
+     "code": "BUS-C",
+     "name": "C 相母线排",
+     "en": "BUSBAR C",
+     "spec": "TMY 80 × 10",
+     "entity": "busbar-c",
+     "status": "running"
+    },
+    {
+     "code": "TA1-3",
+     "name": "电流互感器组",
+     "en": "CURRENT TRANSFORMERS",
+     "spec": "300/5 A · 0.5 级",
+     "entity": "ct-row",
+     "status": "running"
+    },
+    {
+     "code": "F1-SPD",
+     "name": "熔断器与 SPD",
+     "en": "FUSES & SPD",
+     "spec": "gG 63 A · T2",
+     "entity": "fuse-row",
+     "status": "warning"
+    }
+   ]
+  },
+  {
+   "group": "控制回路元件",
+   "en": "CONTROL CIRCUIT",
+   "items": [
+    {
+     "code": "INS-P",
+     "name": "仪表面板",
+     "en": "INSTRUMENT PANEL",
+     "spec": "电压/电流/功率",
+     "entity": "instrument-panel",
+     "status": "running"
+    },
+    {
+     "code": "QF02-07",
+     "name": "左馈出单元",
+     "en": "FEEDER ROW L",
+     "spec": "6 × 100 A",
+     "entity": "feeder-row-1",
+     "status": "running"
+    },
+    {
+     "code": "QF08-13",
+     "name": "右馈出单元",
+     "en": "FEEDER ROW R",
+     "spec": "6 × 100 A",
+     "entity": "feeder-row-2",
+     "status": "running"
+    },
+    {
+     "code": "XT1",
+     "name": "端子排",
+     "en": "TERMINAL BLOCK",
+     "spec": "2 × 20 位",
+     "entity": "terminal-block",
+     "status": "idle"
+    }
+   ]
+  },
+  {
+   "group": "辅助配件",
+   "en": "ACCESSORIES",
+   "items": [
+    {
+     "code": "CT-01",
+     "name": "电缆桥架",
+     "en": "CABLE TRAY",
+     "spec": "200 × 100",
+     "entity": "cable-tray",
+     "status": "idle"
+    },
+    {
+     "code": "FN-01",
+     "name": "散热风机 1",
+     "en": "FAN 1",
+     "spec": "AC 220 V",
+     "entity": "fan-1",
+     "status": "running"
+    },
+    {
+     "code": "FN-02",
+     "name": "散热风机 2",
+     "en": "FAN 2",
+     "spec": "AC 220 V",
+     "entity": "fan-2",
+     "status": "running"
+    },
+    {
+     "code": "NP-01",
+     "name": "铭牌",
+     "en": "NAMEPLATE",
+     "spec": "GGD · IP31",
+     "entity": "nameplate",
+     "status": "idle"
+    }
+   ]
+  }
+ ],
+ "zones": [
+  {
+   "name": "母线室",
+   "note": "BUSBAR · 三相 TMY 母排"
+  },
+  {
+   "name": "主开关室",
+   "note": "BREAKER · 框架断路器"
+  },
+  {
+   "name": "馈出室",
+   "note": "FEEDER · 分支断路器"
+  },
+  {
+   "name": "电缆室",
+   "note": "CABLE · 端子与桥架"
+  }
+ ],
+ "stages": [
+  {
+   "id": "s1",
+   "label": "柜门展开",
+   "en": "DOOR ACCESS",
+   "note": "双开柜门先向外分离",
+   "entities": [
+    "door-left",
+    "door-right"
+   ]
+  },
+  {
+   "id": "s2",
+   "label": "仪表面板",
+   "en": "INSTRUMENTS",
+   "note": "面板与铭牌整体前移",
+   "entities": [
+    "instrument-panel",
+    "nameplate"
+   ]
+  },
+  {
+   "id": "s3",
+   "label": "分支元件",
+   "en": "BRANCH DEVICES",
+   "note": "馈出单元与互感器抽出",
+   "entities": [
+    "feeder-row-1",
+    "feeder-row-2",
+    "ct-row",
+    "fuse-row",
+    "terminal-block"
+   ]
+  },
+  {
+   "id": "s4",
+   "label": "主开关",
+   "en": "MAIN BREAKER",
+   "note": "框架断路器脱开母排",
+   "entities": [
+    "main-breaker"
+   ]
+  },
+  {
+   "id": "s5",
+   "label": "母线排",
+   "en": "BUSBARS",
+   "note": "三相母排逐层抽离",
+   "entities": [
+    "busbar-a",
+    "busbar-b",
+    "busbar-c"
+   ]
+  },
+  {
+   "id": "s6",
+   "label": "柜体框架",
+   "en": "CABINET FRAME",
+   "note": "围护与底座最后分离",
+   "entities": [
+    "cabinet-frame",
+    "base-plinth",
+    "cable-tray",
+    "fan-1",
+    "fan-2"
+   ]
+  }
+ ],
+ "dossier": {
+  "base-plinth": {
+   "code": "CB-00",
+   "qty": 1,
+   "step": "STEP F1",
+   "cn": "柜体底座",
+   "en": "PLINTH",
+   "category": "柜体结构",
+   "summary": "承载整柜并抬高柜体，底部留电缆进线空间，通常与土建基础或槽钢焊接固定。",
+   "ratings": [
+    {
+     "k": "尺寸",
+     "v": "2340 × 1020 mm"
+    },
+    {
+     "k": "材质",
+     "v": "2.0 mm 冷轧钢板"
+    },
+    {
+     "k": "固定方式",
+     "v": "槽钢焊接"
+    }
+   ],
+   "specs": [
+    {
+     "k": "表面处理",
+     "v": "喷塑 RAL 7035"
+    }
+   ]
+  },
+  "cabinet-frame": {
+   "code": "CB-01",
+   "qty": 1,
+   "step": "STEP F2",
+   "cn": "柜体框架",
+   "en": "CABINET FRAME",
+   "category": "柜体结构",
+   "summary": "GGD 固定式柜体骨架，前后开门，内部按母线室、主开关室、馈出室、电缆室分区。",
+   "ratings": [
+    {
+     "k": "外形尺寸",
+     "v": "2200 × 800 × 600 mm"
+    },
+    {
+     "k": "板材厚度",
+     "v": "2.0 mm"
+    },
+    {
+     "k": "防护等级",
+     "v": "IP31"
+    }
+   ],
+   "specs": [
+    {
+     "k": "结构形式",
+     "v": "固定式 · 双面维护"
+    }
+   ]
+  },
+  "door-left": {
+   "code": "CB-02",
+   "qty": 1,
+   "step": "STEP 01",
+   "cn": "左柜门",
+   "en": "DOOR L",
+   "category": "柜体结构",
+   "summary": "左侧单开柜门，带观察窗与门锁，打开后可直接维护馈出单元。",
+   "ratings": [
+    {
+     "k": "门板厚度",
+     "v": "1.5 mm"
+    },
+    {
+     "k": "开启角度",
+     "v": "≥ 120°"
+    },
+    {
+     "k": "附件",
+     "v": "观察窗 · 门锁"
+    }
+   ],
+   "specs": [
+    {
+     "k": "接地点",
+     "v": "门体软连接"
+    }
+   ]
+  },
+  "door-right": {
+   "code": "CB-03",
+   "qty": 1,
+   "step": "STEP 01",
+   "cn": "右柜门",
+   "en": "DOOR R",
+   "category": "柜体结构",
+   "summary": "右侧单开柜门，与左门对称，内侧贴有主回路系统图。",
+   "ratings": [
+    {
+     "k": "门板厚度",
+     "v": "1.5 mm"
+    },
+    {
+     "k": "开启角度",
+     "v": "≥ 120°"
+    },
+    {
+     "k": "附件",
+     "v": "门锁 · 图纸袋"
+    }
+   ],
+   "specs": [
+    {
+     "k": "接地点",
+     "v": "门体软连接"
+    }
+   ]
+  },
+  "instrument-panel": {
+   "code": "INS-P",
+   "qty": 1,
+   "step": "STEP 02",
+   "cn": "仪表面板",
+   "en": "INSTRUMENT PANEL",
+   "category": "控制回路元件",
+   "summary": "显示母线电压、主回路电流、有功功率与柜内温度，面板背面走二次线到端子排。",
+   "ratings": [
+    {
+     "k": "显示",
+     "v": "三相电压/电流"
+    },
+    {
+     "k": "精度",
+     "v": "0.5 级"
+    },
+    {
+     "k": "通信",
+     "v": "RS-485 Modbus"
+    },
+    {
+     "k": "供电",
+     "v": "AC 220 V"
+    }
+   ],
+   "specs": [
+    {
+     "k": "安装方式",
+     "v": "面板嵌入式"
+    }
+   ]
+  },
+  "main-breaker": {
+   "code": "QF01",
+   "qty": 1,
+   "step": "STEP 04",
+   "cn": "主开关（框架断路器）",
+   "en": "MAIN BREAKER",
+   "category": "主回路元件",
+   "summary": "整柜总开关，承担过载与短路保护，分断能力决定柜体的短路耐受水平。",
+   "ratings": [
+    {
+     "k": "额定电流",
+     "v": "1600 A"
+    },
+    {
+     "k": "极数",
+     "v": "3P"
+    },
+    {
+     "k": "分断能力",
+     "v": "Icu 65 kA"
+    },
+    {
+     "k": "脱扣器",
+     "v": "电子式 LSIG"
+    }
+   ],
+   "specs": [
+    {
+     "k": "操作方式",
+     "v": "手动储能合闸"
+    },
+    {
+     "k": "机械寿命",
+     "v": "10000 次"
+    }
+   ]
+  },
+  "busbar-a": {
+   "code": "BUS-A",
+   "qty": 3,
+   "step": "STEP 05",
+   "cn": "A 相母线排",
+   "en": "BUSBAR A",
+   "category": "主回路元件",
+   "summary": "TMY 铜排，按相序分层布置，相间与对地保持绝缘距离，是整柜的电流主干。",
+   "ratings": [
+    {
+     "k": "规格",
+     "v": "TMY 80 × 10"
+    },
+    {
+     "k": "额定电流",
+     "v": "1600 A"
+    },
+    {
+     "k": "相序",
+     "v": "A 相"
+    },
+    {
+     "k": "绝缘子",
+     "v": "环氧支撑"
+    }
+   ],
+   "specs": [
+    {
+     "k": "连接方式",
+     "v": "螺栓压接"
+    }
+   ]
+  },
+  "busbar-b": {
+   "code": "BUS-B",
+   "qty": 3,
+   "step": "STEP 05",
+   "cn": "B 相母线排",
+   "en": "BUSBAR B",
+   "category": "主回路元件",
+   "summary": "TMY 铜排，按相序分层布置，相间与对地保持绝缘距离，是整柜的电流主干。",
+   "ratings": [
+    {
+     "k": "规格",
+     "v": "TMY 80 × 10"
+    },
+    {
+     "k": "额定电流",
+     "v": "1600 A"
+    },
+    {
+     "k": "相序",
+     "v": "B 相"
+    },
+    {
+     "k": "绝缘子",
+     "v": "环氧支撑"
+    }
+   ],
+   "specs": [
+    {
+     "k": "连接方式",
+     "v": "螺栓压接"
+    }
+   ]
+  },
+  "busbar-c": {
+   "code": "BUS-C",
+   "qty": 3,
+   "step": "STEP 05",
+   "cn": "C 相母线排",
+   "en": "BUSBAR C",
+   "category": "主回路元件",
+   "summary": "TMY 铜排，按相序分层布置，相间与对地保持绝缘距离，是整柜的电流主干。",
+   "ratings": [
+    {
+     "k": "规格",
+     "v": "TMY 80 × 10"
+    },
+    {
+     "k": "额定电流",
+     "v": "1600 A"
+    },
+    {
+     "k": "相序",
+     "v": "C 相"
+    },
+    {
+     "k": "绝缘子",
+     "v": "环氧支撑"
+    }
+   ],
+   "specs": [
+    {
+     "k": "连接方式",
+     "v": "螺栓压接"
+    }
+   ]
+  },
+  "ct-row": {
+   "code": "TA1-3",
+   "qty": 3,
+   "step": "STEP 03",
+   "cn": "电流互感器组",
+   "en": "CURRENT TRANSFORMERS",
+   "category": "主回路元件",
+   "summary": "为仪表与保护提供电流采样信号，变比与准确级决定计量精度。",
+   "ratings": [
+    {
+     "k": "变比",
+     "v": "300/5 A"
+    },
+    {
+     "k": "准确级",
+     "v": "0.5 级"
+    },
+    {
+     "k": "容量",
+     "v": "5 VA"
+    },
+    {
+     "k": "数量",
+     "v": "3 只"
+    }
+   ],
+   "specs": [
+    {
+     "k": "安装位置",
+     "v": "主开关下口"
+    }
+   ]
+  },
+  "fuse-row": {
+   "code": "F1-SPD",
+   "qty": 5,
+   "step": "STEP 03",
+   "cn": "熔断器与 SPD",
+   "en": "FUSES & SPD",
+   "category": "主回路元件",
+   "summary": "熔断器保护二次回路，SPD 泄放浪涌电流；SPD 窗口变色表示已失效需更换。",
+   "ratings": [
+    {
+     "k": "熔断器",
+     "v": "gG 63 A"
+    },
+    {
+     "k": "SPD 类型",
+     "v": "T2"
+    },
+    {
+     "k": "最大放电电流",
+     "v": "40 kA"
+    },
+    {
+     "k": "状态",
+     "v": "窗口告警"
+    }
+   ],
+   "specs": [
+    {
+     "k": "更换提示",
+     "v": "窗口变色即更换"
+    }
+   ]
+  },
+  "feeder-row-1": {
+   "code": "QF02-07",
+   "qty": 6,
+   "step": "STEP 03",
+   "cn": "左馈出单元",
+   "en": "FEEDER ROW L",
+   "category": "控制回路元件",
+   "summary": "六个分支断路器并排安装，各自带独立操作手柄，负责向下游负载配电。",
+   "ratings": [
+    {
+     "k": "分支数",
+     "v": "6"
+    },
+    {
+     "k": "单支额定",
+     "v": "100 A"
+    },
+    {
+     "k": "极数",
+     "v": "3P"
+    },
+    {
+     "k": "安装",
+     "v": "导轨卡装"
+    }
+   ],
+   "specs": [
+    {
+     "k": "出线方式",
+     "v": "下出线"
+    }
+   ]
+  },
+  "feeder-row-2": {
+   "code": "QF08-13",
+   "qty": 6,
+   "step": "STEP 03",
+   "cn": "右馈出单元",
+   "en": "FEEDER ROW R",
+   "category": "控制回路元件",
+   "summary": "与左馈出单元对称布置，检修时可单独断开某一分支而不影响其他回路。",
+   "ratings": [
+    {
+     "k": "分支数",
+     "v": "6"
+    },
+    {
+     "k": "单支额定",
+     "v": "100 A"
+    },
+    {
+     "k": "极数",
+     "v": "3P"
+    },
+    {
+     "k": "安装",
+     "v": "导轨卡装"
+    }
+   ],
+   "specs": [
+    {
+     "k": "出线方式",
+     "v": "下出线"
+    }
+   ]
+  },
+  "terminal-block": {
+   "code": "XT1",
+   "qty": 1,
+   "step": "STEP 03",
+   "cn": "端子排",
+   "en": "TERMINAL BLOCK",
+   "category": "控制回路元件",
+   "summary": "二次线汇集点，按功能分段编号，便于查线与改线；每段带标记条。",
+   "ratings": [
+    {
+     "k": "位数",
+     "v": "2 × 20"
+    },
+    {
+     "k": "额定",
+     "v": "600 V / 10 A"
+    },
+    {
+     "k": "类型",
+     "v": "螺钉式"
+    },
+    {
+     "k": "标记",
+     "v": "分段编号"
+    }
+   ],
+   "specs": [
+    {
+     "k": "接线",
+     "v": "1.5 mm² 软线"
+    }
+   ]
+  },
+  "cable-tray": {
+   "code": "CT-01",
+   "qty": 1,
+   "step": "STEP 06",
+   "cn": "电缆桥架",
+   "en": "CABLE TRAY",
+   "category": "辅助配件",
+   "summary": "柜内走线通道，强弱电分层敷设，避免干扰；底部留排水与固定孔。",
+   "ratings": [
+    {
+     "k": "规格",
+     "v": "200 × 100 mm"
+    },
+    {
+     "k": "材质",
+     "v": "镀锌钢板"
+    },
+    {
+     "k": "层数",
+     "v": "单层"
+    }
+   ],
+   "specs": [
+    {
+     "k": "接地",
+     "v": "跨接铜编织线"
+    }
+   ]
+  },
+  "fan-1": {
+   "code": "FN-01",
+   "qty": 1,
+   "step": "STEP 06",
+   "cn": "散热风机 1",
+   "en": "FAN 1",
+   "category": "辅助配件",
+   "summary": "柜顶排风，配合下部进风形成对流，把柜内温升控制在允许范围内。",
+   "ratings": [
+    {
+     "k": "电压",
+     "v": "AC 220 V"
+    },
+    {
+     "k": "风量",
+     "v": "180 m³/h"
+    },
+    {
+     "k": "噪声",
+     "v": "≤ 45 dB"
+    }
+   ],
+   "specs": [
+    {
+     "k": "控制",
+     "v": "温控启停"
+    }
+   ]
+  },
+  "fan-2": {
+   "code": "FN-02",
+   "qty": 1,
+   "step": "STEP 06",
+   "cn": "散热风机 2",
+   "en": "FAN 2",
+   "category": "辅助配件",
+   "summary": "与风机 1 并联运行，任一故障时仍保留一半散热能力。",
+   "ratings": [
+    {
+     "k": "电压",
+     "v": "AC 220 V"
+    },
+    {
+     "k": "风量",
+     "v": "180 m³/h"
+    },
+    {
+     "k": "噪声",
+     "v": "≤ 45 dB"
+    }
+   ],
+   "specs": [
+    {
+     "k": "控制",
+     "v": "温控启停"
+    }
+   ]
+  },
+  "nameplate": {
+   "code": "NP-01",
+   "qty": 1,
+   "step": "STEP 02",
+   "cn": "铭牌",
+   "en": "NAMEPLATE",
+   "category": "辅助配件",
+   "summary": "标示型号、额定参数与出厂编号，是验收与追溯的唯一凭据。",
+   "ratings": [
+    {
+     "k": "型号",
+     "v": "GGD"
+    },
+    {
+     "k": "额定电压",
+     "v": "AC 400 V"
+    },
+    {
+     "k": "额定电流",
+     "v": "1600 A"
+    },
+    {
+     "k": "防护等级",
+     "v": "IP31"
+    }
+   ],
+   "specs": [
+    {
+     "k": "安装",
+     "v": "前面板铆接"
+    }
+   ]
+  }
+ },
+ "entities": [
+  {
+   "id": "base-plinth",
+   "type": "box",
+   "name": "柜体底座",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    2.34,
+    0.12,
+    1.02
+   ],
+   "color": [
+    0.18,
+    0.19,
+    0.2
+   ]
+  },
+  {
+   "id": "cabinet-frame",
+   "type": "box",
+   "name": "柜体框架",
+   "at": [
+    0,
+    0.12,
+    -0.06
+   ],
+   "size": [
+    2.2,
+    2.08,
+    0.88
+   ],
+   "color": [
+    0.42,
+    0.45,
+    0.47
+   ]
+  },
+  {
+   "id": "door-left",
+   "type": "box",
+   "name": "左柜门",
+   "at": [
+    -0.56,
+    0.12,
+    0.44
+   ],
+   "size": [
+    1.06,
+    2.02,
+    0.06
+   ],
+   "color": [
+    0.5,
+    0.53,
+    0.55
+   ]
+  },
+  {
+   "id": "door-right",
+   "type": "box",
+   "name": "右柜门",
+   "at": [
+    0.56,
+    0.12,
+    0.44
+   ],
+   "size": [
+    1.06,
+    2.02,
+    0.06
+   ],
+   "color": [
+    0.5,
+    0.53,
+    0.55
+   ]
+  },
+  {
+   "id": "instrument-panel",
+   "type": "machine",
+   "name": "仪表面板",
+   "at": [
+    0,
+    1.78,
+    0.2
+   ],
+   "size": [
+    1.86,
+    0.34,
+    0.5
+   ],
+   "color": [
+    0.22,
+    0.24,
+    0.26
+   ],
+   "status": "running"
+  },
+  {
+   "id": "main-breaker",
+   "type": "machine",
+   "name": "主开关 QF01",
+   "at": [
+    0,
+    1.2,
+    0.16
+   ],
+   "size": [
+    0.92,
+    0.56,
+    0.46
+   ],
+   "color": [
+    0.15,
+    0.16,
+    0.18
+   ],
+   "status": "running"
+  },
+  {
+   "id": "busbar-a",
+   "type": "pipe",
+   "name": "A 相母线排",
+   "at": [
+    0,
+    1.02,
+    -0.28
+   ],
+   "size": [
+    1.96,
+    0.1,
+    0.1
+   ],
+   "color": [
+    0.74,
+    0.44,
+    0.19
+   ]
+  },
+  {
+   "id": "busbar-b",
+   "type": "pipe",
+   "name": "B 相母线排",
+   "at": [
+    0,
+    0.88,
+    -0.28
+   ],
+   "size": [
+    1.96,
+    0.1,
+    0.1
+   ],
+   "color": [
+    0.74,
+    0.44,
+    0.19
+   ]
+  },
+  {
+   "id": "busbar-c",
+   "type": "pipe",
+   "name": "C 相母线排",
+   "at": [
+    0,
+    0.74,
+    -0.28
+   ],
+   "size": [
+    1.96,
+    0.1,
+    0.1
+   ],
+   "color": [
+    0.62,
+    0.35,
+    0.14
+   ]
+  },
+  {
+   "id": "feeder-row-1",
+   "type": "rack",
+   "name": "左馈出单元",
+   "at": [
+    -0.55,
+    0.55,
+    0.2
+   ],
+   "size": [
+    0.86,
+    0.5,
+    0.46
+   ],
+   "levels": 3,
+   "color": [
+    0.26,
+    0.28,
+    0.3
+   ]
+  },
+  {
+   "id": "feeder-row-2",
+   "type": "rack",
+   "name": "右馈出单元",
+   "at": [
+    0.55,
+    0.55,
+    0.2
+   ],
+   "size": [
+    0.86,
+    0.5,
+    0.46
+   ],
+   "levels": 3,
+   "color": [
+    0.26,
+    0.28,
+    0.3
+   ]
+  },
+  {
+   "id": "ct-row",
+   "type": "rack",
+   "name": "电流互感器组",
+   "at": [
+    -0.55,
+    1.06,
+    0.2
+   ],
+   "size": [
+    0.86,
+    0.12,
+    0.46
+   ],
+   "levels": 2,
+   "color": [
+    0.3,
+    0.32,
+    0.34
+   ]
+  },
+  {
+   "id": "fuse-row",
+   "type": "rack",
+   "name": "熔断器与 SPD",
+   "at": [
+    0.55,
+    1.06,
+    0.2
+   ],
+   "size": [
+    0.86,
+    0.12,
+    0.46
+   ],
+   "levels": 2,
+   "color": [
+    0.3,
+    0.32,
+    0.34
+   ]
+  },
+  {
+   "id": "terminal-block",
+   "type": "rack",
+   "name": "端子排",
+   "at": [
+    0,
+    0.24,
+    0.16
+   ],
+   "size": [
+    1.7,
+    0.2,
+    0.4
+   ],
+   "levels": 2,
+   "color": [
+    0.28,
+    0.3,
+    0.32
+   ]
+  },
+  {
+   "id": "cable-tray",
+   "type": "pipe",
+   "name": "电缆桥架",
+   "at": [
+    0,
+    0.14,
+    -0.02
+   ],
+   "size": [
+    1.9,
+    0.16,
+    0.3
+   ],
+   "color": [
+    0.24,
+    0.26,
+    0.28
+   ]
+  },
+  {
+   "id": "fan-1",
+   "type": "box",
+   "name": "散热风机 1",
+   "at": [
+    -0.62,
+    2.2,
+    0.16
+   ],
+   "size": [
+    0.34,
+    0.16,
+    0.34
+   ],
+   "color": [
+    0.2,
+    0.21,
+    0.23
+   ]
+  },
+  {
+   "id": "fan-2",
+   "type": "box",
+   "name": "散热风机 2",
+   "at": [
+    0.62,
+    2.2,
+    0.16
+   ],
+   "size": [
+    0.34,
+    0.16,
+    0.34
+   ],
+   "color": [
+    0.2,
+    0.21,
+    0.23
+   ]
+  },
+  {
+   "id": "nameplate",
+   "type": "box",
+   "name": "铭牌",
+   "at": [
+    0.78,
+    1.9,
+    0.47
+   ],
+   "size": [
+    0.34,
+    0.14,
+    0.02
+   ],
+   "color": [
+    0.72,
+    0.74,
+    0.72
+   ]
+  }
+ ],
+ "routes": [],
+ "labels": [
+  {
+   "text": "母线室",
+   "at": [
+    0,
+    1.0,
+    -0.28
+   ]
+  },
+  {
+   "text": "主开关室",
+   "at": [
+    0,
+    1.45,
+    0.16
+   ]
+  },
+  {
+   "text": "馈出室",
+   "at": [
+    0,
+    0.7,
+    0.2
+   ]
+  },
+  {
+   "text": "电缆室",
+   "at": [
+    0,
+    0.3,
+    0.1
+   ]
+  }
+ ],
+ "views": [
+  {
+   "id": "overview",
+   "label": "整柜概览",
+   "camera": {
+    "eye": [
+     3.4,
+     2.6,
+     4.4
+    ],
+    "target": [
+     0,
+     1.15,
+     0
+    ],
+    "fov": 40
+   }
+  },
+  {
+   "id": "door-view",
+   "label": "柜门视角",
+   "camera": {
+    "eye": [
+     0.1,
+     1.7,
+     3.1
+    ],
+    "target": [
+     0,
+     1.35,
+     0
+    ],
+    "fov": 42
+   }
+  },
+  {
+   "id": "busbar-view",
+   "label": "母线室",
+   "camera": {
+    "eye": [
+     1.9,
+     2.0,
+     -1.5
+    ],
+    "target": [
+     0,
+     0.95,
+     -0.25
+    ],
+    "fov": 38
+   }
+  },
+  {
+   "id": "breaker-view",
+   "label": "主开关",
+   "camera": {
+    "eye": [
+     -1.4,
+     1.7,
+     2.1
+    ],
+    "target": [
+     -0.1,
+     1.45,
+     0.1
+    ],
+    "fov": 40
+   }
+  },
+  {
+   "id": "feeder-view",
+   "label": "馈出单元",
+   "camera": {
+    "eye": [
+     1.5,
+     1.3,
+     2.2
+    ],
+    "target": [
+     0.5,
+     0.75,
+     0.15
+    ],
+    "fov": 42
+   }
+  },
+  {
+   "id": "terminal-view",
+   "label": "电缆室",
+   "camera": {
+    "eye": [
+     0.6,
+     0.9,
+     2.2
+    ],
+    "target": [
+     0,
+     0.3,
+     0.1
+    ],
+    "fov": 42
+   }
+  }
+ ],
+ "legend": [
+  "绿色：运行",
+  "蓝色：待机",
+  "橙色：告警"
+ ]
+}

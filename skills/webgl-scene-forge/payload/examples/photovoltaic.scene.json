@@ -1,0 +1,171 @@
+{
+  "schema": "webgl-scene-forge/v1",
+  "title": "光伏组件无人自动化制造车间",
+  "subtitle": "PHOTOVOLTAIC / DIGITAL TWIN · 拖拽旋转 / 滚轮缩放 / 点击设备",
+  "request": "生成一个光伏组件无人自动化制造车间3D产线，包含串焊、排版铺层、真空层压、EL检测、自动装框，有机械臂、AGV、可点击设备和整线拆解动画。",
+  "seed": 4207,
+  "groundSize": 180,
+  "environment": {
+    "sun": {"dir": [0.42, 0.78, 0.46], "color": [0.82, 0.92, 1.0], "intensity": 2.8},
+    "sky": {"zenith": [0.035, 0.065, 0.11], "horizon": [0.16, 0.24, 0.31], "horizonAway": [0.07, 0.11, 0.16]},
+    "exposure": 1.12,
+    "wet": 0.12,
+    "fogDensity": 0.0018,
+    "ambient": 1.5
+  },
+  "camera": {"eye": [54, 39, 62], "target": [0, 1.5, 0], "fov": 43},
+  "metrics": [
+    {"id": "oee", "label": "综合效率 OEE", "value": 86.4, "unit": "%", "decimals": 1, "wave": 0.3, "frequency": 0.25},
+    {"id": "output", "label": "今日产量", "value": 1280, "unit": " 片", "rate": 0.36},
+    {"id": "cycle", "label": "当前节拍", "value": 2.8, "unit": " s/片", "decimals": 1, "wave": 0.08, "frequency": 0.5},
+    {"id": "clean", "label": "洁净等级", "value": 7, "unit": " 级"}
+  ],
+  "specs": [
+    {"label": "设计产能", "value": "1,380 片/日"},
+    {"label": "主线节拍", "value": "2.8 s/片"},
+    {"label": "洁净等级", "value": "ISO 7"},
+    {"label": "在线设备", "value": "18 套"},
+    {"label": "运行状态", "value": "LIVE 演示"}
+  ],
+  "bom": [
+    {"group": "主工序设备", "en": "MAIN PROCESS", "items": [
+      {"code": "SW-01", "name": "电池片串焊机", "en": "STRINGER", "spec": "红外焊接 · 2.6 s/串", "entity": "stringer", "status": "running"},
+      {"code": "LP-02", "name": "自动排版铺层机", "en": "LAYUP", "spec": "视觉纠偏 · 182/210", "entity": "layup", "status": "running"},
+      {"code": "LM-03", "name": "双腔真空层压机", "en": "LAMINATOR", "spec": "150 °C · -95 kPa", "entity": "laminator", "status": "warning"},
+      {"code": "EL-04", "name": "EL 自动检测仪", "en": "EL TESTER", "spec": "红外成像 · 在线", "entity": "el-test", "status": "running"},
+      {"code": "FR-05", "name": "自动装框机", "en": "FRAMER", "spec": "组框 / 压合", "entity": "framer", "status": "running"}
+    ]},
+    {"group": "自动化单元", "en": "AUTOMATION", "items": [
+      {"code": "RB-01", "name": "排版机械臂", "en": "LAYUP ROBOT", "spec": "6 轴 · 取放", "entity": "layup-robot", "status": "running"},
+      {"code": "RB-02", "name": "检测搬运机械臂", "en": "HANDLING ROBOT", "spec": "6 轴 · 搬运翻转", "entity": "el-robot", "status": "running"},
+      {"code": "AGV-01", "name": "组件转运 AGV 01", "en": "AGV 01", "spec": "闭环 · 载重 500 kg", "entity": "agv-01", "status": "running"},
+      {"code": "AGV-02", "name": "组件转运 AGV 02", "en": "AGV 02", "spec": "闭环 · 错相运行", "entity": "agv-02", "status": "running"}
+    ]},
+    {"group": "输送与缓存", "en": "LOGISTICS", "items": [
+      {"code": "CV-01", "name": "串焊出料输送", "en": "CONVEYOR 01", "spec": "皮带 · 2.0 m 宽", "entity": "cv-01", "status": "running"},
+      {"code": "CV-02", "name": "排版出料输送", "en": "CONVEYOR 02", "spec": "皮带 · 2.0 m 宽", "entity": "cv-02", "status": "running"},
+      {"code": "CV-03", "name": "层压出料输送", "en": "CONVEYOR 03", "spec": "皮带 · 2.0 m 宽", "entity": "cv-03", "status": "running"},
+      {"code": "CV-04", "name": "检测出料输送", "en": "CONVEYOR 04", "spec": "皮带 · 2.0 m 宽", "entity": "cv-04", "status": "running"},
+      {"code": "CV-05", "name": "成品输出输送", "en": "OUTFEED", "spec": "皮带 · 5 m", "entity": "cv-out", "status": "running"},
+      {"code": "RK-IN", "name": "电池片上料区", "en": "INFEED RACK", "spec": "4 层缓存", "entity": "rack-in", "status": "running"},
+      {"code": "RK-OUT", "name": "成品缓存区", "en": "OUTFEED RACK", "spec": "4 层缓存", "entity": "rack-out", "status": "idle"}
+    ]},
+    {"group": "厂房与地面", "en": "FACILITY", "items": [
+      {"code": "BD-01", "name": "洁净车间围护", "en": "CLEANROOM SHELL", "spec": "ISO 7 · 82 × 5 m", "entity": "back-factory", "status": "offline"},
+      {"code": "FL-00", "name": "车间地坪", "en": "FLOOR SLAB", "spec": "86 × 42 m · 环氧", "entity": "floor", "status": "offline"}
+    ]}
+  ],
+  "zones": [
+    {"name": "上料缓存区", "note": "INFEED · 电池片与辅材"},
+    {"name": "主工序区", "note": "PROCESS · 串焊→排版→层压"},
+    {"name": "检测与装框区", "note": "INSPECTION · EL / 装框"},
+    {"name": "成品缓存区", "note": "OUTFEED · 待发运"},
+    {"name": "AGV 物流通道", "note": "LOGISTICS · 闭环配送"}
+  ],
+  "stages": [
+    {"id": "s1", "label": "物流与缓存", "en": "LOGISTICS", "note": "AGV 与上下料缓存位先分离", "entities": ["agv-01", "agv-02", "rack-in", "rack-out"]},
+    {"id": "s2", "label": "输送线", "en": "CONVEYORS", "note": "五段输送线抬离地面", "entities": ["cv-01", "cv-02", "cv-03", "cv-04", "cv-out"]},
+    {"id": "s3", "label": "主工序设备", "en": "PROCESS", "note": "五台主工序设备按序抬升", "entities": ["stringer", "layup", "laminator", "el-test", "framer"]},
+    {"id": "s4", "label": "自动化单元", "en": "ROBOTS", "note": "两台机械臂分解为关节段", "entities": ["layup-robot", "el-robot"]},
+    {"id": "s5", "label": "厂房围护", "en": "FACILITY", "note": "最后撤除车间围护与地坪", "entities": ["back-factory", "floor"]}
+  ],
+  "dossier": {
+    "stringer": {"code": "SW-01", "qty": 1, "step": "STEP A1", "cn": "电池片串焊机", "en": "CELL STRINGER", "category": "主工序设备",
+      "summary": "把整片电池片按工艺间距排布，用焊带串联成电池串。串焊质量直接决定组件的电流一致性与隐裂风险。",
+      "ratings": [{"k": "焊接方式", "v": "红外热风"}, {"k": "串焊节拍", "v": "2.6 s/串"}, {"k": "适用规格", "v": "182 / 210 mm"}, {"k": "定位精度", "v": "±0.15 mm"}],
+      "specs": [{"k": "工位数", "v": "2"}, {"k": "焊带供给", "v": "自动换盘"}, {"k": "检测", "v": "焊后视觉"}]},
+    "layup": {"code": "LP-02", "qty": 1, "step": "STEP A2", "cn": "自动排版铺层机", "en": "LAYUP STATION", "category": "主工序设备",
+      "summary": "按组件结构依次铺放玻璃、EVA、电池串、EVA 与背板，并用视觉纠偏保证串间距与边距。",
+      "ratings": [{"k": "排版精度", "v": "±0.3 mm"}, {"k": "适用版型", "v": "60 / 72 片"}, {"k": "纠偏方式", "v": "双相机视觉"}, {"k": "节拍", "v": "3.0 s/件"}],
+      "specs": [{"k": "上料", "v": "AGV 对接"}, {"k": "铺层", "v": "五层"}]},
+    "laminator": {"code": "LM-03", "qty": 1, "step": "STEP A3", "cn": "双腔真空层压机", "en": "VACUUM LAMINATOR", "category": "主工序设备",
+      "summary": "在真空与加压条件下加热，使 EVA 交联并把多层材料固化为一体。温度与抽真空曲线是良率关键。",
+      "ratings": [{"k": "层压温度", "v": "150 °C"}, {"k": "真空度", "v": "-95 kPa"}, {"k": "腔体", "v": "双腔交替"}, {"k": "循环时间", "v": "约 12 min"}],
+      "specs": [{"k": "加热方式", "v": "电加热板"}, {"k": "当前状态", "v": "温度接近上限"}]},
+    "el-test": {"code": "EL-04", "qty": 1, "step": "STEP A4", "cn": "EL 自动检测仪", "en": "EL INSPECTION", "category": "检测设备",
+      "summary": "对组件正向偏压使其电致发光，用红外相机成像，检出隐裂、断栅、混片与黑斑等缺陷。",
+      "ratings": [{"k": "成像方式", "v": "红外相机关联"}, {"k": "分辨率", "v": "示意 24 MP"}, {"k": "检出项", "v": "隐裂 / 断栅 / 混片"}, {"k": "判定", "v": "在线自动"}],
+      "specs": [{"k": "光源", "v": "直流偏压"}, {"k": "输出", "v": "缺陷坐标图"}]},
+    "framer": {"code": "FR-05", "qty": 1, "step": "STEP A5", "cn": "自动装框机", "en": "FRAME ASSEMBLY", "category": "主工序设备",
+      "summary": "完成铝边框装配、角键压合与接线盒安装，形成可出厂的组件成品。",
+      "ratings": [{"k": "适用边框", "v": "35 / 40 mm"}, {"k": "压合方式", "v": "四角同步"}, {"k": "节拍", "v": "3.2 s/件"}, {"k": "密封", "v": "硅胶打胶"}],
+      "specs": [{"k": "上料", "v": "输送线直连"}, {"k": "下料", "v": "成品缓存"}]},
+    "layup-robot": {"code": "RB-01", "qty": 1, "step": "STEP B1", "cn": "排版机械臂", "en": "LAYUP ROBOT", "category": "自动化单元",
+      "summary": "在排版工位与输送线之间取放电池串与层叠件。动画为固定时间函数驱动的示意动作，不代表真实轨迹规划。",
+      "ratings": [{"k": "轴数", "v": "6 轴（示意）"}, {"k": "负载", "v": "示意 20 kg"}, {"k": "重复定位", "v": "±0.05 mm"}, {"k": "动作", "v": "取放 / 排版"}],
+      "specs": [{"k": "末端", "v": "真空吸盘"}, {"k": "安全", "v": "光栅联锁"}]},
+    "el-robot": {"code": "RB-02", "qty": 1, "step": "STEP B2", "cn": "检测搬运机械臂", "en": "HANDLING ROBOT", "category": "自动化单元",
+      "summary": "负责把层压件送入 EL 检测工位并完成翻转与下料，是检测节拍的瓶颈工位之一。",
+      "ratings": [{"k": "轴数", "v": "6 轴（示意）"}, {"k": "负载", "v": "示意 35 kg"}, {"k": "动作", "v": "搬运 / 翻转"}, {"k": "联动", "v": "EL 检测"}],
+      "specs": [{"k": "末端", "v": "夹爪 + 吸盘"}, {"k": "节拍", "v": "3.0 s/件"}]},
+    "agv-01": {"code": "AGV-01", "qty": 2, "step": "STEP C1", "cn": "组件转运 AGV 01", "en": "AGV 01", "category": "物流装备",
+      "summary": "沿闭环路线在缓存区与产线之间转运物料。橙色 / 青色顶灯表示任务状态，动画为匀速示意。",
+      "ratings": [{"k": "导航", "v": "闭环路线（示意）"}, {"k": "载重", "v": "500 kg"}, {"k": "速度", "v": "4.0 m/s（示意）"}, {"k": "任务", "v": "组件转运"}],
+      "specs": [{"k": "避障", "v": "激光雷达"}, {"k": "充电", "v": "自动回充"}]},
+    "agv-02": {"code": "AGV-02", "qty": 2, "step": "STEP C2", "cn": "组件转运 AGV 02", "en": "AGV 02", "category": "物流装备",
+      "summary": "第二台 AGV，与 01 在闭环上错相运行，用于表达多车调度而非真实交通模型。",
+      "ratings": [{"k": "相位", "v": "50% 错相"}, {"k": "载重", "v": "500 kg"}, {"k": "导航", "v": "闭环路线（示意）"}, {"k": "状态", "v": "运行中"}],
+      "specs": [{"k": "调度", "v": "集中派单"}, {"k": "避障", "v": "激光雷达"}]},
+    "cv-01": {"code": "CV-01", "qty": 1, "step": "STEP D1", "cn": "串焊出料输送", "en": "CONVEYOR 01", "category": "输送系统",
+      "summary": "衔接串焊机与排版工位，皮带速度与主线节拍联动。", "ratings": [{"k": "长度", "v": "5.5 m"}, {"k": "带宽", "v": "2.0 m"}, {"k": "驱动", "v": "伺服"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "材质", "v": "防静电皮带"}]},
+    "cv-02": {"code": "CV-02", "qty": 1, "step": "STEP D2", "cn": "排版出料输送", "en": "CONVEYOR 02", "category": "输送系统",
+      "summary": "把铺层完成的组件送往层压机上料位。", "ratings": [{"k": "长度", "v": "5.5 m"}, {"k": "带宽", "v": "2.0 m"}, {"k": "驱动", "v": "伺服"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "材质", "v": "防静电皮带"}]},
+    "cv-03": {"code": "CV-03", "qty": 1, "step": "STEP D3", "cn": "层压出料输送", "en": "CONVEYOR 03", "category": "输送系统",
+      "summary": "层压完成后的冷却段与检测上料段。", "ratings": [{"k": "长度", "v": "5.5 m"}, {"k": "带宽", "v": "2.0 m"}, {"k": "驱动", "v": "伺服"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "附加", "v": "风冷段"}]},
+    "cv-04": {"code": "CV-04", "qty": 1, "step": "STEP D4", "cn": "检测出料输送", "en": "CONVEYOR 04", "category": "输送系统",
+      "summary": "把 EL 判定合格的组件送往装框工位。", "ratings": [{"k": "长度", "v": "5.5 m"}, {"k": "带宽", "v": "2.0 m"}, {"k": "驱动", "v": "伺服"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "分流", "v": "不良品下线"}]},
+    "cv-out": {"code": "CV-05", "qty": 1, "step": "STEP D5", "cn": "成品输出输送", "en": "OUTFEED CONVEYOR", "category": "输送系统",
+      "summary": "成品组件的最后一段输送，末端对接成品缓存区。", "ratings": [{"k": "长度", "v": "5.0 m"}, {"k": "带宽", "v": "2.0 m"}, {"k": "驱动", "v": "伺服"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "末端", "v": "缓存区"}]},
+    "rack-in": {"code": "RK-IN", "qty": 1, "step": "STEP C3", "cn": "电池片上料区", "en": "INFEED RACK", "category": "缓存设施",
+      "summary": "电池片与辅材的四层缓存位，由 AGV 自动补料。", "ratings": [{"k": "缓存层数", "v": "4"}, {"k": "上料方式", "v": "AGV 配送"}, {"k": "容量", "v": "示意 8 箱"}, {"k": "状态", "v": "运行中"}], "specs": [{"k": "监测", "v": "料位传感"}]},
+    "rack-out": {"code": "RK-OUT", "qty": 1, "step": "STEP C4", "cn": "成品缓存区", "en": "OUTFEED RACK", "category": "缓存设施",
+      "summary": "装框完成后的成品缓存与待发运区。", "ratings": [{"k": "缓存层数", "v": "4"}, {"k": "状态", "v": "待机"}, {"k": "容量", "v": "示意 8 托"}, {"k": "下游", "v": "包装发运"}], "specs": [{"k": "监测", "v": "料位传感"}]},
+    "back-factory": {"code": "BD-01", "qty": 1, "step": "STEP E1", "cn": "洁净车间围护", "en": "CLEANROOM SHELL", "category": "厂房设施",
+      "summary": "表达车间边界的围护结构。真实洁净厂房还需空调净化、正压梯度与人员风淋等系统，此页仅作示意。",
+      "ratings": [{"k": "洁净等级", "v": "ISO 7"}, {"k": "长度", "v": "82 m"}, {"k": "高度", "v": "7 m"}, {"k": "状态", "v": "围护"}], "specs": [{"k": "墙板", "v": "彩钢夹芯"}, {"k": "地面", "v": "环氧自流平"}]},
+    "floor": {"code": "FL-00", "qty": 1, "step": "STEP E2", "cn": "车间地坪", "en": "FLOOR SLAB", "category": "厂房设施",
+      "summary": "86 × 42 m 的环氧地坪，作为产线布置与 AGV 通行的基准面。", "ratings": [{"k": "尺寸", "v": "86 × 42 m"}, {"k": "材质", "v": "环氧"}, {"k": "承载", "v": "示意 3 t/m²"}, {"k": "状态", "v": "基准面"}], "specs": [{"k": "划线", "v": "AGV 通道"}]}
+  },
+  "entities": [
+    {"id": "floor", "type": "box", "name": "车间地坪", "at": [0, 0, 0], "size": [86, 0.06, 42], "color": [0.31, 0.37, 0.41]},
+    {"id": "back-factory", "type": "building", "name": "洁净车间", "at": [0, 0, -18], "size": [82, 7, 5], "color": [0.26, 0.34, 0.40], "description": "光伏组件洁净生产区域，背景建筑用于表达车间边界。"},
+    {"id": "rack-in", "type": "rack", "name": "电池片上料区", "at": [-35, 0, -8], "size": [7, 4.6, 2.4], "color": [0.28, 0.45, 0.55], "status": "running", "description": "电池片与辅材的上料缓存位。", "metrics": {"缓存层数": 4, "上料方式": "AGV 自动配送"}},
+    {"id": "stringer", "type": "machine", "name": "01 电池片串焊", "at": [-28, 0, 0], "size": [8, 4.2, 5.2], "color": [0.70, 0.79, 0.83], "status": "running", "description": "将电池片通过焊带串联成电池串，是产线的首道核心工序。", "metrics": {"设备": "高速串焊机", "工艺": "红外焊接", "演示状态": "自动运行"}},
+    {"id": "layup", "type": "machine", "name": "02 排版铺层", "at": [-14, 0, 0], "size": [8, 4.0, 5.4], "color": [0.34, 0.55, 0.66], "status": "running", "description": "按组件结构完成电池串排版与玻璃、胶膜、背板铺层。", "metrics": {"设备": "自动排版机", "定位": "视觉纠偏", "演示状态": "自动运行"}},
+    {"id": "layup-robot", "type": "robot", "name": "排版机械臂", "at": [-14, 0, -5.3], "color": [0.95, 0.55, 0.12], "status": "running", "description": "模拟取放与排版动作；动画由固定时间函数驱动。", "metrics": {"轴数": "6 轴（示意）", "动作": "取放 / 排版"}},
+    {"id": "laminator", "type": "machine", "name": "03 真空层压", "at": [0, 0, 0], "size": [9, 4.6, 6.0], "color": [0.72, 0.78, 0.80], "status": "warning", "description": "通过加热、抽真空和加压，把多层材料固化为组件层压件。", "metrics": {"设备": "双腔层压机", "工艺": "加热 / 真空 / 加压", "演示状态": "温度接近上限"}},
+    {"id": "el-test", "type": "machine", "name": "04 EL 检测", "at": [14, 0, 0], "size": [8, 4.1, 5.2], "color": [0.28, 0.47, 0.62], "status": "running", "description": "利用电致发光成像检查隐裂、断栅等组件缺陷。", "metrics": {"设备": "EL 自动检测仪", "成像": "红外相机", "演示状态": "在线检测"}},
+    {"id": "el-robot", "type": "robot", "name": "检测搬运机械臂", "at": [14, 0, -5.3], "color": [0.95, 0.55, 0.12], "status": "running", "description": "在检测工位与输送线之间搬运组件。", "metrics": {"动作": "搬运 / 翻转", "联动": "EL 检测"}},
+    {"id": "framer", "type": "machine", "name": "05 自动装框", "at": [28, 0, 0], "size": [8, 4.2, 5.4], "color": [0.70, 0.79, 0.83], "status": "running", "description": "完成边框装配、压合与组件下线路由。", "metrics": {"设备": "自动装框机", "工艺": "组框 / 压合", "演示状态": "自动运行"}},
+    {"id": "rack-out", "type": "rack", "name": "成品缓存区", "at": [35, 0, 8], "size": [7, 4.6, 2.4], "color": [0.28, 0.45, 0.55], "status": "idle", "description": "成品组件的自动缓存与待发运区域。"},
+    {"id": "agv-01", "type": "agv", "name": "AGV 01", "at": [-32, 0, 10], "size": [2.8, 0.8, 1.8], "color": [0.10, 0.62, 0.74], "route": "agv-loop", "offset": 0.0, "payload": true, "status": "running", "description": "沿闭环路线自动配送物料；可暂停查看位置。", "metrics": {"任务": "组件转运", "导航": "闭环路线（示意）"}},
+    {"id": "agv-02", "type": "agv", "name": "AGV 02", "at": [30, 0, 16], "size": [2.8, 0.8, 1.8], "color": [0.10, 0.62, 0.74], "route": "agv-loop", "offset": 0.5, "payload": false, "status": "running", "description": "第二台 AGV，与 01 错相运行。"},
+    {"id": "cv-01", "type": "conveyor", "name": "串焊出料输送", "at": [-21, 0, 0], "size": [5.5, 1.0, 2.0]},
+    {"id": "cv-02", "type": "conveyor", "name": "排版出料输送", "at": [-7, 0, 0], "size": [5.5, 1.0, 2.0]},
+    {"id": "cv-03", "type": "conveyor", "name": "层压出料输送", "at": [7, 0, 0], "size": [5.5, 1.0, 2.0]},
+    {"id": "cv-04", "type": "conveyor", "name": "检测出料输送", "at": [21, 0, 0], "size": [5.5, 1.0, 2.0]},
+    {"id": "cv-out", "type": "conveyor", "name": "成品输出输送", "at": [34.5, 0, 0], "size": [5, 1.0, 2.0]}
+  ],
+  "routes": [
+    {"id": "panel-flow", "name": "组件生产流", "points": [[-33, 1.25, 0], [35, 1.25, 0]], "speed": 2.6, "width": 0.10, "color": [0.08, 0.72, 0.90], "loop": true,
+     "carriers": [
+       {"id": "panel-01", "type": "panel", "offset": 0.00}, {"id": "panel-02", "type": "panel", "offset": 0.14},
+       {"id": "panel-03", "type": "panel", "offset": 0.28}, {"id": "panel-04", "type": "panel", "offset": 0.42},
+       {"id": "panel-05", "type": "panel", "offset": 0.56}, {"id": "panel-06", "type": "panel", "offset": 0.70},
+       {"id": "panel-07", "type": "panel", "offset": 0.84}
+     ]},
+    {"id": "agv-loop", "name": "AGV 闭环配送", "points": [[-32, 0.0, 10], [30, 0.0, 10], [30, 0.0, 16], [-32, 0.0, 16], [-32, 0.0, 10]], "speed": 4.0, "width": 0.08, "color": [0.10, 0.48, 0.62], "loop": true}
+  ],
+  "labels": [
+    {"text": "01 串焊", "pos": [-28, 5.5, 0]}, {"text": "02 排版", "pos": [-14, 5.3, 0]},
+    {"text": "03 层压", "pos": [0, 5.9, 0]}, {"text": "04 EL", "pos": [14, 5.4, 0]},
+    {"text": "05 装框", "pos": [28, 5.5, 0]}
+  ],
+  "views": [
+    {"id": "stringer-view", "label": "串焊近景", "camera": {"eye": [-18, 12, 18], "target": [-28, 2, 0], "fov": 42}},
+    {"id": "laminator-view", "label": "层压近景", "camera": {"eye": [10, 13, 19], "target": [0, 2, 0], "fov": 42}},
+    {"id": "agv-view", "label": "物流俯视", "camera": {"eye": [32, 28, 34], "target": [0, 0, 11], "fov": 46}},
+    {"id": "top-view", "label": "整线俯视", "camera": {"eye": [0, 72, 8], "target": [0, 0, 2], "fov": 45}}
+  ],
+  "legend": ["绿色：运行", "蓝色：待机", "橙色：告警"]
+}
